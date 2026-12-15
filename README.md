@@ -4,7 +4,7 @@ The operations portal uses React, Express, Supabase Auth, PostgreSQL and Supabas
 
 ## Deploy for employees
 
-The ChatGPT preview is private to the workspace owner. Use the hosted site's HTTPS address for employee access and email links. Existing projects using `001_operations.sql` need no new SQL.
+The ChatGPT preview is private to the workspace owner. Use the hosted site's HTTPS address for employee access and email links. Existing projects using `001_operations.sql` can add dual-role logins by running [002_dual_roles.sql](supabase/migrations/002_dual_roles.sql) in the Supabase SQL Editor. Do not run 001 again.
 
 1. [Deploy the repository on Render](https://render.com/deploy?repo=https://github.com/Abhilash777gowda/abhi) or choose **New → Blueprint** in Render. Connect the GitHub repository and select `main`. The included [render.yaml](render.yaml) runs the frontend and backend together as one Node web service. Review the free plan and Singapore region before deploying. Free services can take time to wake up after inactivity.
 2. In the Render setup form, set `SUPABASE_URL` to your Supabase project URL and `SUPABASE_PUBLISHABLE_KEY` to the publishable key from the project's **Connect** dialog. Both values are visible to browsers. Never use a service role key, database password or other secret here. Click **Deploy** and wait for **Live**.
@@ -26,7 +26,7 @@ Open port 3000. Without Supabase configuration, development mode displays two pr
 
 ## Connect your Supabase project
 
-1. In a new Supabase project, go to **SQL Editor → New query** and run [001_operations.sql](supabase/migrations/001_operations.sql) once as the project owner. The script creates an empty workspace and adds the revision table to the Realtime publication. If the project does not already have a publication, create the `supabase_realtime` publication and enable `public.kad_changes` under **Database → Publications**.
+1. In a new Supabase project, go to **SQL Editor → New query** and run [001_operations.sql](supabase/migrations/001_operations.sql) once as the project owner, followed by [002_dual_roles.sql](supabase/migrations/002_dual_roles.sql). The first script creates an empty workspace and adds the revision table to the Realtime publication. If the project does not already have a publication, create the `supabase_realtime` publication and enable `public.kad_changes` under **Database → Publications**.
 2. Under **Authentication → Users**, create the administrator's account and verify the address with its owner. Copy the confirmed user's UUID. If the account already exists, use its UUID. Set up email delivery and redirects as described below.
 3. In **SQL Editor**, replace the placeholder UUID and display name below and run this once. Verify that one row is returned. Only the project owner should grant administrator privileges.
 
@@ -58,6 +58,12 @@ NODE_ENV=production
 4. Ask the user to change the password after signing in. Employees can select **Change password** under their name. Administrators can open their profile menu and select **Change password**. Enter the assigned password and the new password twice. This action updates only the signed-in user's Supabase Auth account.
 
 Password changes are voluntary. Enable the Supabase Auth setting that requires the current password for changes if you want Supabase to enforce that check. **Forgot password?** still requires email delivery. Keep all personal email lists and initial passwords out of the repository and public files.
+
+### One login for both portals
+
+After applying migration 002, an administrator can also have a personal employee record. Keep one confirmed Supabase Auth user. Grant administrator access through the owner-only setup above if it is missing. In **Team**, add or edit the person's employee record using the same verified email. Linking an employee email never creates administrator access.
+
+Choose **Administrator** for team operations or **Employee** to check in and out. Sign out to choose the other portal. Both use the same password. The portal selection stays in the current tab through a refresh. The database checks the authenticated user's membership on each read and write. Changing the administrator display name leaves the employee name unchanged. Archiving the employee or unlinking their email removes employee access and preserves the administrator login.
 
 ## Set up email delivery and verification
 

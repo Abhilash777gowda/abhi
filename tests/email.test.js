@@ -70,7 +70,14 @@ async function setup(t, access = 'admin') {
         return Response.json(session);
       case 'user':
         return Response.json(user);
+      case 'kad_apply':
       case 'kad_state':
+        if (access === 'dual') return Response.json({ access: body.portal });
+        if (access === 'legacy') {
+          if (body.portal)
+            return Response.json({ code: 'PGRST202', message: 'Missing signature' }, { status: 404 });
+          return Response.json({ access: 'employee' });
+        }
         if (access) return Response.json({ access });
         return Response.json(
           { code: '42501', message: 'This login is not linked to an active team account.' },
@@ -217,6 +224,26 @@ test('Invalid and expired codes never start password setup', async (t) => {
 test('The sign-in form reports a rejected email request', async (t) => {
   const { client } = await setup(t, 'disabled');
   await assert.rejects(client.sendLink('signin', 'admin', email), /Unable to send/);
+});
+
+test('The selected portal survives reload and applies to reads and writes until sign-out', async (t) => {
+  const { client, requests } = await setup(t, 'dual');
+  assert.equal((await client.login('employee', email, 'example1')).access, 'employee');
+  const tab = await Connection.connect();
+  assert.equal((await tab.restore()).access, 'employee');
+  await tab.state('punch', { action: 'in' });
+  assert.equal(requests.at(-1).body.portal, 'employee');
+  await tab.logout();
+  assert.equal((await tab.login('admin', email, 'example1')).access, 'admin');
+  assert.equal((await tab.state()).access, 'admin');
+  await tab.logout();
+});
+
+test('Single-role projects can still sign in while waiting for the new SQL', async (t) => {
+  const { client } = await setup(t, 'legacy');
+  assert.equal((await client.login('employee', email, 'example1')).access, 'employee');
+  await client.logout();
+  await assert.rejects(client.login('admin', email, 'example1'), /assigned to your account/);
 });
 
 for (const role of ['admin', 'employee']) {

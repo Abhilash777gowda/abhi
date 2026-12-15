@@ -153,7 +153,7 @@ test('Linking a login is atomic and a job title cannot grant admin rights', asyn
   const state = await send('team', { ...employee, role: 'Administrator' });
   assert.equal(state.people[0].email, employee.email);
   assert.equal((await call(db, pilot)).access, 'employee');
-  await assert.rejects(send('team', { ...employee, email: 'admin@demo.invalid' }), /already assigned/);
+  await assert.rejects(send('team', { ...employee, name: 'Duplicate' }), /already assigned/);
   await assert.rejects(
     send('team', { ...employee, action: 'edit', id: 1, email: 'unlinked@example.org' }),
     /confirm/,
@@ -164,6 +164,42 @@ test('Linking a login is atomic and a job title cannot grant admin rights', asyn
   assert.equal((await call(db, pilot)).name, 'Pilot Two');
   await send('team', { ...employee, action: 'edit', id: 1, email: '' });
   await assert.rejects(call(db, pilot), { code: '42501' });
+});
+
+test('One identity can use both portals without mixing attendance, profiles or permission checks', async () => {
+  const manage = (command, body) => call(db, admin, command, body, 'admin');
+  const self = (command, body) => call(db, admin, command, body, 'employee');
+  await assert.rejects(self(), { code: '42501' });
+  await manage('team', { ...employee, revision: 0 });
+  await manage('team', { ...employee, email: 'admin@demo.invalid', name: 'Staff name', revision: 1 });
+  await manage('inventory', { ...item, revision: 2 });
+  await assert.rejects(call(db, admin), { code: '42501' });
+  await assert.rejects(call(db, pilot, undefined, undefined, 'admin'), { code: '42501' });
+  await assert.rejects(call(db, pilot, 'profile', { name: 'Other', revision: 3 }, 'admin'), {
+    code: '42501',
+  });
+  await assert.rejects(self('inventory', { ...item, revision: 3 }), { code: '42501' });
+  const profile = await manage('profile', { name: 'Admin name', revision: 3 });
+  assert.equal(profile.name, 'Admin name');
+  assert.equal(profile.people.length, 2);
+  assert.equal(profile.items.length, 1);
+  const punched = await self('punch', { action: 'in', person: 1 });
+  assert.equal(punched.access, 'employee');
+  assert.equal(punched.name, 'Staff name');
+  assert.deepEqual(
+    punched.people.map((p) => p.id),
+    [2],
+  );
+  assert.equal(punched.attendance[0].person, 2);
+  assert.deepEqual(punched.items, []);
+  assert.deepEqual(punched.events, []);
+  assert.deepEqual((await call(db, pilot)).attendance, []);
+  assert.equal((await manage()).attendance[0].person, 2);
+  const left = await self('punch', { action: 'out' });
+  await manage('team', { action: 'archive', id: 2, revision: left.revision });
+  await assert.rejects(self(), { code: '42501' });
+  assert.equal((await manage()).access, 'admin');
+  assert.equal((await manage()).attendance[0].person, 2);
 });
 
 test('Realtime exposes only a revision to members and disallows anonymous workspace reads', async () => {
@@ -178,6 +214,14 @@ test('Realtime exposes only a revision to members and disallows anonymous worksp
       return (await tx.query(sql)).rows;
     });
   await assert.rejects(asRole('anon', 'select public.kad_state()'), { code: '42501' });
+  await assert.rejects(asRole('anon', "select public.kad_state('admin')"), { code: '42501' });
+  await assert.rejects(asRole('anon', "select public.kad_apply('profile','{}','admin')"), {
+    code: '42501',
+  });
+  assert.equal(
+    (await asRole('authenticated', "select public.kad_state()->>'access' as role"))[0].role,
+    'admin',
+  );
   await assert.rejects(asRole('authenticated', 'select * from kad.people'), { code: '42501' });
   await assert.rejects(asRole('authenticated', 'update public.kad_changes set revision=1'), {
     code: '42501',

@@ -25,9 +25,11 @@ export async function previewDatabase(sample = true) {
     $$;
     insert into auth.users(id,email) values ('${admin}','${accounts.admin.email}'),('${employee}','${accounts.employee.email}');
   `);
-  await db.exec(
-    await readFile(new URL('../supabase/migrations/001_operations.sql', import.meta.url), 'utf8'),
-  );
+  for (const migration of ['001_operations.sql', '002_dual_roles.sql']) {
+    await db.exec(
+      await readFile(new URL('../supabase/migrations/' + migration, import.meta.url), 'utf8'),
+    );
+  }
   await db.query("insert into kad.accounts(uid,access,display_name) values ($1,'admin','Abhi Gowda')", [
     admin,
   ]);
@@ -50,14 +52,18 @@ async function seed(db) {
   );
 }
 
-export async function call(db, uid, command, payload) {
+export async function call(db, uid, command, payload, portal = null) {
   return db.transaction(async (tx) => {
     await tx.query("select set_config('request.jwt.claim.sub',$1,true)", [uid]);
     await tx.exec('set local role authenticated');
     const response =
       command === undefined
-        ? await tx.query('select public.kad_state() as result')
-        : await tx.query('select public.kad_apply($1,$2) as result', [command, JSON.stringify(payload)]);
+        ? await tx.query('select public.kad_state($1) as result', [portal])
+        : await tx.query('select public.kad_apply($1,$2,$3) as result', [
+            command,
+            JSON.stringify(payload),
+            portal,
+          ]);
     return response.rows[0].result;
   });
 }
@@ -68,7 +74,8 @@ export async function demoRoutes(app) {
   const clients = new Map();
   const closeSession = (token) => {
     sessions.delete(token);
-    for (const [stream, key] of clients) if (key === token) stream.end('event: signed-out\ndata: ended\n\n');
+    for (const [stream, key] of clients)
+      if (key === token) stream.end('event: signed-out\ndata: ended\n\n');
   };
   setInterval(() => {
     for (const [key, value] of sessions) if (value.expires < Date.now()) closeSession(key);

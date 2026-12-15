@@ -23,6 +23,7 @@ function authStorage({ localStorage, sessionStorage }: Window) {
 }
 const emailRole = 'kad:email-role';
 const recoveryRole = 'kad:recovery-role';
+const activeRole = 'kad:active-role';
 const linkError =
   'This link expired or could not be verified. If you registered, try signing in with your password. Otherwise request a new email and open it in the same browser.';
 
@@ -89,17 +90,24 @@ export class Connection {
     return !this.client;
   }
 
-  async state(command?: string, payload?: object): Promise<Data> {
+  async state(command?: string, payload?: object, selected?: Role): Promise<Data> {
     if (!this.client) return command ? api('demo/apply', { command, payload }) : api('demo/state');
-    const { data, error } = command
-      ? await this.client.rpc('kad_apply', { command, payload })
-      : await this.client.rpc('kad_state');
+    const portal = selected ?? window.sessionStorage.getItem(activeRole);
+    const name = command ? 'kad_apply' : 'kad_state';
+    const args = command ? { command, payload } : {};
+    let result = await this.client.rpc(name, portal ? { ...args, portal } : args);
+    // Projects still on migration 001 only have single-role functions. PostgREST
+    // returns PGRST202 before running any command if the signature is missing.
+    if (portal && result.error?.code === 'PGRST202') result = await this.client.rpc(name, args);
+    const { data, error } = result;
     if (error) {
       if (['42501', 'PGRST301', 'PGRST303'].includes(error.code)) throw new Denied(error.message);
       if (error.code === 'PGRST202')
         throw new Error('Ask your administrator to install the Supabase database migration.');
       throw new Error(error.message);
     }
+    if (portal && data.access !== portal)
+      throw new Denied('Select the sign-in option assigned to your account.');
     return data;
   }
 
@@ -135,6 +143,7 @@ export class Connection {
     const recovery = window.sessionStorage.getItem(recoveryRole);
     if (!session) {
       window.sessionStorage.removeItem(recoveryRole);
+      window.sessionStorage.removeItem(activeRole);
       return null;
     }
     if (recovery) {
@@ -220,9 +229,8 @@ export class Connection {
 
   private async workspace(role?: Role) {
     try {
-      const state = await this.state();
-      if (role && state.access !== role)
-        throw new Error('Select the sign-in option assigned to your account.');
+      const state = await this.state(undefined, undefined, role);
+      window.sessionStorage.setItem(activeRole, state.access);
       return state;
     } catch (error) {
       // A failed refresh on a weak connection should not end a previously valid session.
@@ -243,6 +251,7 @@ export class Connection {
       const { error } = await this.client.auth.signOut({ scope: 'local' });
       if (error) throw new Error('Sign-out failed. Check your connection and try again.');
       window.sessionStorage.removeItem(recoveryRole);
+      window.sessionStorage.removeItem(activeRole);
       this.recovering = false;
     } else {
       try {
