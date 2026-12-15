@@ -24,8 +24,9 @@ import Dialogs from './Dialogs';
 import '@fontsource-variable/inter';
 import './styles.css';
 import './brand.css';
-import { Brand, Login, Employee, Live } from './Access';
-import { Connection, Denied } from './connection';
+import { Brand, Employee, Live } from './Access';
+import Login from './Login';
+import { Connection, Denied, PendingAccess } from './connection';
 
 const pages = [
   { id: 'dashboard', title: 'Dashboard', icon: LayoutDashboard, View: Dashboard },
@@ -42,7 +43,7 @@ function App() {
   const [online, setOnline] = useState(false);
   const [initializing, setInitializing] = useState(true);
   const generation = useRef(0);
-  const notice = useRef('');
+  const notice = useRef<string | PendingAccess>('');
   function endSession(message = '') {
     generation.current++;
     notice.current = message;
@@ -76,8 +77,13 @@ function App() {
         const initial = await client.restore();
         if (initial) setData(initial);
       })
-      .catch(() => {
-        notice.current = 'Unable to load your session. Please try signing in again.';
+      .catch((e) => {
+        notice.current =
+          e instanceof PendingAccess
+            ? e
+            : e instanceof Error
+              ? e.message
+              : 'Unable to load your session. Please try signing in again.';
       })
       .finally(() => setInitializing(false));
   }, []);

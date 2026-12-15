@@ -1,0 +1,158 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { Connection, PendingAccess, UnconfirmedEmail } from '../src/connection.ts';
+
+// Run the installed Supabase client against a simulated Auth service. No mail leaves the test.
+const origin = 'https://portal.invalid';
+const email = 'team@example.invalid';
+function storage() {
+  const entries = new Map();
+  return {
+    getItem: (key) => entries.get(key) ?? null,
+    setItem: (key, value) => entries.set(key, value),
+    removeItem: (key) => entries.delete(key),
+  };
+}
+async function setup(t, access = 'admin') {
+  globalThis.window = { localStorage: storage(), sessionStorage: storage() };
+  globalThis.location = new URL(origin);
+  globalThis.history = {
+    replaceState: (_, __, path) => {
+      globalThis.location = new URL(path, origin);
+    },
+  };
+  t.after(() => {
+    delete globalThis.window;
+    delete globalThis.location;
+    delete globalThis.history;
+  });
+  const user = { id: 'test-account', email };
+  const requests = [];
+  const session = {
+    user,
+    token_type: 'bearer',
+    access_token: 'test-access',
+    refresh_token: 'test-refresh',
+    expires_in: 3600,
+  };
+  t.mock.method(globalThis, 'fetch', async (input, options) => {
+    if (input === '/api/config')
+      return Response.json({ url: 'https://project.invalid', key: 'sb_publishable_example' });
+    const url = new URL(input);
+    const path = url.pathname.split('/').at(-1);
+    const body = options.body && JSON.parse(options.body);
+    requests.push({ path, body, redirect: url.searchParams.get('redirect_to') });
+    switch (path) {
+      case 'signup':
+        return Response.json(user);
+      case 'resend':
+      case 'otp':
+      case 'recover':
+      case 'logout':
+        return Response.json({});
+      case 'token':
+        if (url.searchParams.get('grant_type') === 'password' && access === 'unconfirmed')
+          return Response.json(
+            { code: 'email_not_confirmed', message: 'Email not confirmed' },
+            {
+              status: 400,
+              headers: { 'X-Supabase-Api-Version': '2024-01-01' },
+            },
+          );
+        return Response.json(session);
+      case 'user':
+        return Response.json(user);
+      case 'kad_state':
+        if (access) return Response.json({ access });
+        return Response.json(
+          { code: '42501', message: 'This login is not linked to an active team account.' },
+          { status: 403 },
+        );
+      default:
+        throw Error('Unexpected endpoint ' + path);
+    }
+  });
+  const client = await Connection.connect();
+  await client.restore();
+  const openLink = async () => {
+    window.sessionStorage = storage();
+    globalThis.location = new URL('/?code=example', origin);
+    return Connection.connect();
+  };
+  return { client, requests, openLink };
+}
+
+test('Email sign-in never signs up users and checks the account returned by PostgreSQL', async (t) => {
+  const { client, requests, openLink } = await setup(t);
+  await client.sendLink('signin', 'admin', email);
+  assert.equal(requests[0].path, 'otp');
+  assert.equal(requests[0].body.create_user, false);
+  assert.equal(requests[0].redirect, origin + '/');
+  const tab = await openLink();
+  assert.equal((await tab.restore()).access, 'admin');
+  assert.equal(location.search, '');
+  const challenge = createHash('sha256').update(requests[1].body.code_verifier).digest('base64url');
+  assert.equal(challenge, requests[0].body.code_challenge);
+  await tab.logout();
+});
+
+test('A password reset opens only the password form, survives reload and signs out after saving', async (t) => {
+  const { client, requests, openLink } = await setup(t);
+  await assert.rejects(client.resetPassword('example1'), /reset link/);
+  await client.sendLink('recovery', 'admin', email);
+  assert.equal(requests[0].redirect, origin + '/');
+  const tab = await openLink();
+  assert.equal(await tab.restore(), null);
+  assert.equal(tab.recovering, true);
+  const reloaded = await Connection.connect();
+  assert.equal(await reloaded.restore(), null);
+  await reloaded.resetPassword('example2');
+  assert.equal(reloaded.recovering, false);
+  assert.equal(await reloaded.restore(), null);
+  assert.deepEqual(
+    requests.map((r) => r.path),
+    ['recover', 'token', 'user', 'logout'],
+  );
+  assert.equal(requests[2].body.password, 'example2');
+});
+
+test('Registration and resend use verification email and grant no access to an unlinked employee', async (t) => {
+  const { client, requests, openLink } = await setup(t, null);
+  await client.register(email, 'example1');
+  assert.equal(requests[0].path, 'signup');
+  assert.equal(requests[0].redirect, origin + '/');
+  assert.deepEqual(requests[0].body.data, {});
+  await client.sendLink('signup', 'employee', email);
+  assert.equal(requests[1].path, 'resend');
+  assert.equal(requests[1].body.type, 'signup');
+  const tab = await openLink();
+  await assert.rejects(tab.restore(), PendingAccess);
+  assert.equal(tab.initialRole, 'employee');
+  assert.equal(requests.at(-1).path, 'logout');
+  assert.equal(await tab.restore(), null);
+});
+
+test('Unconfirmed accounts are prompted to verify', async (t) => {
+  const { client } = await setup(t, 'unconfirmed');
+  await assert.rejects(client.login('employee', email, 'example1'), UnconfirmedEmail);
+});
+
+test('An employee cannot sign into the administrator portal via email', async (t) => {
+  const { client, requests, openLink } = await setup(t, 'employee');
+  await client.sendLink('signin', 'admin', email);
+  const tab = await openLink();
+  await assert.rejects(tab.restore(), /assigned to your account/);
+  assert.equal(requests.at(-1).path, 'logout');
+});
+
+test('Expired links and callbacks from a different browser cannot start recovery', async (t) => {
+  const { client, requests, openLink } = await setup(t);
+  const tab = await openLink();
+  await assert.rejects(tab.restore(), /same browser/);
+  globalThis.location = new URL('/#error=access_denied&error_code=otp_expired', origin);
+  await assert.rejects(client.restore(), /expired/);
+  assert.equal(location.hash, '');
+  assert.equal(client.recovering, false);
+  assert.equal(requests.length, 0);
+});

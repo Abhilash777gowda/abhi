@@ -134,6 +134,20 @@ test('Only linked employees can check in, only against their own identity and se
   assert.equal((await send()).attendance.length, 2);
 });
 
+test('Employee registration requires email verification and administrator approval', async () => {
+  const send = client();
+  await db.query('update auth.users set email_confirmed_at=null where id=$1', [pilot]);
+  try {
+    await assert.rejects(send('team', employee), /confirm/);
+    assert.equal((await send()).people.length, 0);
+  } finally {
+    await db.query('update auth.users set email_confirmed_at=now() where id=$1', [pilot]);
+  }
+  await assert.rejects(call(db, pilot), { code: '42501' });
+  await send('team', employee);
+  assert.equal((await call(db, pilot)).access, 'employee');
+});
+
 test('Linking a login is atomic and a job title cannot grant admin rights', async () => {
   const send = client();
   const state = await send('team', { ...employee, role: 'Administrator' });

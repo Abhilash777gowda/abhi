@@ -130,8 +130,8 @@ export default function Dialogs({
                         />
                       </label>
                       <small>
-                        Use a confirmed Supabase Auth email. Leave this blank for attendance records
-                        only. Removing an email revokes portal access.
+                        Ask the employee to register and verify their email first. Enter that address
+                        to give them access. Leave it blank for attendance only or clear it to revoke access.
                       </small>
                     </>
                   )}

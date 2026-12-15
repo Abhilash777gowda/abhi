@@ -657,7 +657,7 @@ export function Settings({ data, open }: ViewProps) {
             <p>
               {data.sample
                 ? 'This disposable demo resets when the server restarts. Connect Supabase before adding real records.'
-                : 'Supabase is connected. Link a confirmed employee login under Team.'}
+                : 'Employees can register on the sign-in page. Link their verified email under Team to give them access.'}
             </p>
           </div>
         </div>

@@ -269,6 +269,57 @@ nav .active svg {
 .signin .error {
   margin-bottom: 8px;
 }
+.auth-options,
+.register-option,
+.auth-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.auth-options {
+  justify-content: space-between;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.signin .link {
+  min-height: 34px;
+}
+.auth-back {
+  margin: 18px auto 0;
+}
+.register-option {
+  border-top: 1px solid var(--stroke);
+  margin-top: 15px;
+  padding-top: 12px;
+  justify-content: center;
+  color: var(--muted);
+}
+.auth-info {
+  padding: 13px;
+  border-radius: 10px;
+  line-height: 1.5;
+  background: #eff7ea;
+  color: #265e27;
+  margin-bottom: 18px;
+}
+.inbox {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 13px;
+  color: var(--green);
+  margin-bottom: 14px;
+}
+.inbox strong {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.signin-side,
+.signin,
+.inbox p {
+  min-width: 0;
+}
 .demo-note,
 .company-link {
   display: flex;

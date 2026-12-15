@@ -16,7 +16,7 @@ Open port 3000. Without Supabase configuration, development mode displays two pr
 ## Connect your Supabase project
 
 1. In a new Supabase project, go to **SQL Editor → New query** and run [001_operations.sql](supabase/migrations/001_operations.sql) once as the project owner. The script creates an empty workspace and adds the revision table to the Realtime publication. If the project does not already have a publication, create the `supabase_realtime` publication and enable `public.kad_changes` under **Database → Publications**.
-2. Under **Authentication → Users**, create the administrator's email/password user and confirm the email. Copy the user's UUID. Disable public sign-ups if this project is for staff only.
+2. Under **Authentication → Users**, create the administrator's account and verify the address with its owner. Copy the confirmed user's UUID. If the account already exists, use its UUID. Set up email delivery and redirects as described below.
 3. In **SQL Editor**, replace the placeholder UUID and display name below and run this once. Verify that one row is returned. Only the project owner should grant administrator privileges.
 
 ```sql
@@ -37,13 +37,28 @@ NODE_ENV=production
 ```
 
 5. Run `npm run build` then `npm start`. After changing settings restart Node. In production the server refuses to start without both project values. The browser needs HTTPS and secure WebSocket access to the project host. Use HTTPS for the deployed app.
-6. Choose **Administrator**, sign in with the new account and open **Team**. To give an employee a login, first create their confirmed email/password user in **Supabase Authentication → Users**. Then choose **Add employee** or **Edit** and enter that same address in **Employee login email**. The employee can now select **Employee** and sign in. Leave the field empty to keep an attendance record without a login. Clearing it or archiving the employee revokes their access to this workspace.
+6. Choose **Administrator**, enter the linked address and select **Email me a sign-in link**. Open the email in the same browser profile. **Use password** also works if you already have a password.
+
+## Set up email delivery and redirects
+
+Existing workspaces using `001_operations.sql` need no additional SQL for this update.
+
+1. In Supabase **Authentication → URL Configuration**, add the exact portal address to **Redirect URLs**, including the trailing slash, for example `https://portal.example.com/`. Use your own HTTPS origin. Set **Site URL** to the production portal when deployed. For local testing, add `http://localhost:3000/` separately. Avoid wildcards. A private preview works only for its owner.
+2. In the Auth settings, enable the email provider, **Allow new users to sign up** and **Confirm email**. Keep the `{{ .ConfirmationURL }}` link in the **Magic Link**, **Confirm signup** and **Reset Password** email templates. The app expects links, not numeric codes.
+3. Configure custom SMTP in Supabase for staff delivery. Supabase's built-in mailer is rate-limited and restricts recipients to members of the Supabase project team. Check Auth logs for delivery errors.
+
+### Sign-in, password recovery and employee registration
+
+- **Sign in by email** works for existing accounts. The portal sends a one-time link and checks the account's assigned role when the link opens. Open the latest link using the same browser profile and device that requested it. A new tab is fine. If a link redirects to the wrong site, check **Redirect URLs**, save the correct address and request another link.
+- **Forgot password?** lets an administrator or employee set a first password or replace a forgotten one. Open the reset link, enter the new password twice and sign in again. Use at least eight characters and meet any stronger rules configured in Supabase.
+- **Employee → Register** creates a Supabase Auth account. The employee verifies the work email through the link and tells the administrator which address they used. An unverified address can request another confirmation from the sign-in page after trying to sign in with a password.
+- **Administrator → Team → Add employee** or **Edit** links an account. Verify the employee's identity and enter the same confirmed address in **Employee login email**. Only then can the employee access their own records. Leave the field empty to keep an attendance record without a login. Clearing it or archiving the employee revokes their workspace access. Registration cannot grant administrator privileges.
 
 ## Verify the connection
 
 - The sign-in form should have blank fields and no demo label. Test both accounts in separate browser sessions. Employee check-in should appear in Recent activity without a manual refresh. Verify that an admin correction reaches the employee's My attendance view.
 - The Live indicator tracks the Realtime channel. Only a revision number is published. Each browser reads its permitted records again after a change. A periodic refresh covers missed notifications. While editing, save or discard changes before refreshing. Conflicting writes are rejected.
-- `npm test` runs PostgreSQL permission and data tests locally. `npm run build` type-checks and bundles the frontend. These tests require no hosted keys.
+- `npm test` runs local PostgreSQL tests and exercises the Supabase client with simulated email responses. `npm run build` type-checks and bundles the frontend. These tests require no hosted keys and send no email. Verify actual delivery with your own inbox after configuring Supabase.
 
 ## Data and access
 
