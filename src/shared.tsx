@@ -11,7 +11,14 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 
-export type Person = { id: number; name: string; role: string; joined: string; archived: string | null };
+export type Person = {
+  email?: string | null;
+  id: number;
+  name: string;
+  role: string;
+  joined: string;
+  archived: string | null;
+};
 export type Entry = {
   person: number;
   day: string;
@@ -40,6 +47,7 @@ export type Activity = {
   teamDelta: number;
 };
 export type Data = {
+  access: 'admin' | 'employee';
   people: Person[];
   items: Item[];
   attendance: Entry[];
@@ -54,7 +62,7 @@ export type DialogState =
   | { kind: 'person'; person?: Person }
   | { kind: 'item'; item?: Item }
   | { kind: 'stock'; item?: Item }
-  | { kind: 'profile' | 'alerts' | 'clear' };
+  | { kind: 'profile' | 'alerts' };
 export type ViewProps = {
   data: Data;
   go: (page: string) => void;

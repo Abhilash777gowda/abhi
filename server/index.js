@@ -1,14 +1,12 @@
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import express from 'express';
 import { createServer } from 'node:http';
-import { openDatabase } from './database.js';
+
 import { createApp } from './app.js';
 
-const db = openDatabase(
-  process.env.DB_PATH || 'data/operations.sqlite',
-  process.env.SEED_DEMO !== 'false',
-);
-const app = createApp(db, process.env.APP_PASSWORD);
+if (existsSync('.env')) process.loadEnvFile();
+const app = await createApp();
 const server = createServer(app);
 if (process.argv.includes('--dev')) {
   const { createServer: createVite } = await import('vite');

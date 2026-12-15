@@ -81,13 +81,12 @@ async function download() {
   throw Error('Unexpected website redirect');
 }
 
-export function companyHandler(db) {
+export function companyHandler() {
+  let cached;
   let pending;
   let retryAfter = 0;
   return async (req, res) => {
-    const row = db.prepare('SELECT * FROM website WHERE id=1').get();
-    const cached = row ? { ...JSON.parse(row.content), updated: row.updated } : null;
-    if (cached && Date.now() - row.updated < 3600000 && req.query.refresh !== '1')
+    if (cached && Date.now() - cached.updated < 3600000 && req.query.refresh !== '1')
       return res.json(cached);
     if (Date.now() >= retryAfter) {
       try {
@@ -96,10 +95,7 @@ export function companyHandler(db) {
         });
         const content = await pending;
         const updated = Date.now();
-        db.prepare('INSERT OR REPLACE INTO website VALUES (1,?,?)').run(
-          JSON.stringify(content),
-          updated,
-        );
+        cached = { ...content, updated };
         return res.json({ ...content, updated });
       } catch (error) {
         console.warn('Company site unavailable:', error.cause?.message || error.message);

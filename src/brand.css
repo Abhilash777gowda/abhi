@@ -1,0 +1,612 @@
+:root {
+  --green: #28742b;
+  --sun: #ed700c;
+  --ink: #192a1d;
+  --stroke: #e5e9df;
+  --muted: #687467;
+  background: #f7f9f5;
+}
+.wordmark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  color: var(--sun);
+}
+.wordmark img {
+  display: block;
+  width: 50px;
+  height: 50px;
+}
+.wordmark span {
+  color: var(--sun);
+  font:
+    700 18px/1 Georgia,
+    'Times New Roman',
+    serif;
+  letter-spacing: -0.28px;
+  white-space: nowrap;
+}
+.wordmark small {
+  color: var(--sun);
+  font:
+    700 9px/1.2 'Inter Variable',
+    Arial,
+    sans-serif;
+  letter-spacing: 2.35px;
+  margin: 5px 0 0;
+}
+.brand {
+  padding: 24px 8px 18px;
+  justify-content: center;
+}
+nav .active,
+nav .active:hover {
+  color: #266d26;
+  background: #eaf4e4;
+}
+nav .active svg {
+  color: var(--green);
+}
+.avatar {
+  background: #edf5e6;
+  color: #336d2d;
+}
+.sidebar-bottom a {
+  color: #336929;
+  background: #f0f7eb;
+}
+.bar0 {
+  background: #33843b;
+}
+.bar1 {
+  background: #f48029;
+}
+.bar2 {
+  background: #e7c369;
+}
+.btn.primary:hover:not(:disabled) {
+  background: #1d5d21;
+}
+.hero .light,
+.hero .light:hover {
+  background: var(--sun);
+  color: #fff;
+  border-color: var(--sun);
+}
+.hero .light:hover {
+  background: #cd5802;
+}
+.bell i {
+  background: var(--sun);
+}
+.live {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--green);
+  margin-left: auto;
+}
+.live.offline {
+  color: #a35b04;
+}
+.live + .date {
+  margin-left: 24px;
+}
+.green,
+.Team,
+.s0 {
+  --accent: #30802d;
+  --tint: #e9f6e5;
+}
+.orange {
+  --accent: var(--sun);
+}
+.login-page {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  grid-template-columns: 52% 48%;
+  background: white;
+}
+.login-photo {
+  position: relative;
+  display: flex;
+  align-items: end;
+  padding: clamp(34px, 4.4vw, 100px);
+  background:
+    linear-gradient(0deg, #0b2713ed 0%, #0b281275 23%, transparent 46%),
+    url('/portal.png') center 48% / cover;
+  color: white;
+}
+.photo-caption h1 {
+  font-size: clamp(29px, 3.15vw, 64px);
+  font-weight: 640;
+  letter-spacing: -1.7px;
+  margin: 16px 0 10px;
+  line-height: 1.18;
+}
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  letter-spacing: 2.4px;
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 11.5px;
+  color: #fff5e9;
+}
+.eyebrow::before {
+  content: '';
+  width: 36px;
+  height: 3px;
+  background: #ff862a;
+  border-radius: 3px;
+}
+.photo-caption p {
+  font-size: clamp(14px, 1.13vw, 21px);
+  color: #f5f8ef;
+  font-weight: 400;
+}
+.signin-side {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 48px 40px 85px;
+}
+.signin {
+  width: 100%;
+  max-width: 410px;
+}
+.signin .wordmark {
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 34px;
+}
+.signin .wordmark img {
+  width: 102px;
+  height: 102px;
+}
+.signin .wordmark span {
+  font-size: 23px;
+}
+.signin .wordmark small {
+  font-size: 11px;
+  letter-spacing: 3.1px;
+}
+.signin h2 {
+  font-size: 32px;
+  text-align: center;
+  justify-content: center;
+  letter-spacing: -1.2px;
+  line-height: 1.2;
+  color: var(--ink);
+  font-weight: 670;
+}
+.signin > p {
+  text-align: center;
+  margin: 8px 0 25px;
+  font-size: 14px;
+}
+.role-tabs {
+  display: flex;
+  gap: 5px;
+  padding: 5px;
+  background: #f2f4f0;
+  border-radius: 13px;
+  border: 1px solid #edf0e9;
+  margin-bottom: 26px;
+}
+.role-tabs button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 550;
+  color: #63705f;
+  font-size: 14px;
+  border-radius: 9px;
+  height: 42px;
+  border: 1px solid transparent;
+}
+.role-tabs button[aria-pressed='true'] {
+  background: #fff;
+  color: var(--green);
+  font-weight: 640;
+  border-color: #e1e9dd;
+  box-shadow: 0 2px 6px #1b351a10;
+}
+.role-tabs button:hover {
+  color: var(--green);
+}
+.signin form {
+  gap: 0;
+}
+.signin label {
+  font-weight: 570;
+  font-size: 13.5px;
+  margin: 0 0 8px;
+}
+.login-input {
+  height: 50px;
+  border: 1px solid #d9e0d6;
+  border-radius: 10px;
+  padding: 0 10px 0 15px;
+  display: flex;
+  align-items: center;
+  color: #788475;
+  margin-bottom: 20px;
+  box-shadow: 0 1px 2px #1a2b1510;
+}
+.login-input input {
+  flex: 1;
+  height: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 14px;
+}
+.login-input:focus-within {
+  border-color: #619959;
+  box-shadow: 0 0 0 3px #dfefdc;
+}
+.login-input .icon-btn {
+  color: #798076;
+}
+.login-button.btn {
+  height: 50px;
+  border-radius: 10px;
+  font-size: 15px;
+  gap: 10px;
+  margin-top: 6px;
+  box-shadow: 0 3px 6px #203d1614;
+}
+.signin .error {
+  margin-bottom: 8px;
+}
+.demo-note,
+.company-link {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: #6d786b;
+}
+.demo-note {
+  margin-top: 21px;
+}
+.demo-note span {
+  width: 7px;
+  height: 7px;
+  border-radius: 100%;
+  background: var(--sun);
+}
+.company-link {
+  position: absolute;
+  bottom: 28px;
+  color: var(--green);
+  font-weight: 540;
+}
+.company-link:hover {
+  text-decoration: underline;
+}
+.staff header {
+  gap: 22px;
+}
+.staff main {
+  max-width: 1030px;
+}
+.employee-title {
+  margin: 10px 0 24px;
+}
+.employee-title p {
+  margin-top: 6px;
+}
+.employee-main {
+  display: grid;
+  grid-template-columns: 1.23fr 1fr;
+  gap: 22px;
+  margin-bottom: 22px;
+}
+.punch {
+  padding: 28px;
+}
+.punch .btn {
+  width: 100%;
+  height: 45px;
+  font-size: 14px;
+}
+.punch-time {
+  font-size: clamp(26px, 2.8vw, 42px);
+  font-weight: 620;
+  letter-spacing: -1px;
+  margin: 24px 0 4px;
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+}
+.punch-time small {
+  display: inline;
+  font-weight: 570;
+  letter-spacing: 0;
+}
+.punch-times {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-block: 1px solid var(--stroke);
+  padding: 16px 0;
+  margin: 21px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.punch-times strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 20px;
+  color: var(--ink);
+}
+.punch-times div + div {
+  padding-left: 20px;
+  border-left: 1px solid var(--stroke);
+}
+.complete {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: var(--green);
+  height: 45px;
+  background: #ebf7e7;
+  border-radius: 9px;
+}
+.staff-photo {
+  background:
+    linear-gradient(0deg, #0a1f0be8, transparent 70%),
+    url('/portal.png') center 45% / cover;
+  display: flex;
+  justify-content: end;
+  align-items: flex-start;
+  flex-direction: column;
+  color: #fff;
+  padding: 28px;
+  border-radius: 16px;
+}
+.staff-photo span {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 14px;
+}
+.staff-photo strong {
+  font-size: 42px;
+  line-height: 1.25;
+}
+.personal .toolbar {
+  justify-content: space-between;
+}
+.punch .error {
+  margin-top: 8px;
+}
+@media (min-width: 1001px) and (max-width: 1200px) {
+  .wordmark span {
+    font-size: 16px;
+  }
+  .wordmark small {
+    font-size: 8px;
+  }
+  .wordmark img {
+    height: 44px;
+    width: 44px;
+  }
+}
+@media (max-height: 770px) {
+  .signin .wordmark img {
+    height: 78px;
+    width: 78px;
+  }
+  .signin .wordmark {
+    margin-bottom: 20px;
+  }
+  .signin-side {
+    padding-block: 27px 66px;
+  }
+  .company-link {
+    bottom: 18px;
+  }
+}
+@media (max-width: 1000px) {
+  .login-page {
+    grid-template-columns: 46% 54%;
+  }
+  .signin-side {
+    padding-inline: 32px;
+  }
+  .login-photo {
+    padding: 30px;
+  }
+  .photo-caption h1 {
+    letter-spacing: -1px;
+  }
+  .employee-main {
+    grid-template-columns: 1.25fr 1fr;
+    gap: 15px;
+  }
+  .staff main {
+    max-width: 800px;
+  }
+}
+@media (max-width: 760px) {
+  .login-page {
+    display: flex;
+    flex-direction: column;
+  }
+  .login-photo {
+    height: clamp(140px, 24svh, 245px);
+    padding: 0;
+    background:
+      linear-gradient(0deg, #0e310f45, transparent 36%),
+      url('/portal.png') center 41% / cover;
+  }
+  .photo-caption {
+    display: none;
+  }
+  .signin-side {
+    align-items: start;
+    margin-top: -19px;
+    background: white;
+    border-radius: 22px 22px 0 0;
+    padding: 26px 24px 65px;
+    flex: 1;
+  }
+  .signin .wordmark {
+    flex-direction: row;
+    margin: 0 0 23px;
+    gap: 10px;
+  }
+  .signin .wordmark img {
+    height: 58px;
+    width: 58px;
+  }
+  .signin .wordmark span {
+    font-size: 21px;
+  }
+  .signin .wordmark small {
+    font-size: 10px;
+    letter-spacing: 2.9px;
+  }
+  .signin h2 {
+    font-size: 27px;
+  }
+  .signin > p {
+    margin: 5px 0 17px;
+    font-size: 13.5px;
+  }
+  .role-tabs {
+    margin-bottom: 20px;
+  }
+  .role-tabs button {
+    font-size: 13px;
+    height: 39px;
+  }
+  .login-input {
+    margin-bottom: 16px;
+    height: 48px;
+  }
+  .login-input input {
+    font-size: 16px;
+  }
+  .company-link {
+    bottom: 20px;
+  }
+  .demo-note {
+    font-size: 12px;
+    margin-top: 16px;
+  }
+  .workspace header .live {
+    display: none;
+  }
+  .live + .date {
+    margin-left: auto;
+  }
+  .employee-main {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+  .staff header {
+    gap: 13px;
+  }
+  .staff header .btn {
+    margin-left: auto;
+  }
+  .staff .wordmark img {
+    width: 38px;
+    height: 38px;
+  }
+  .staff .wordmark span {
+    font-size: 15px;
+  }
+  .staff .wordmark small {
+    font-size: 8px;
+    letter-spacing: 1.7px;
+  }
+  .staff .wordmark {
+    gap: 6px;
+  }
+  .staff .live {
+    font-size: 11px;
+    gap: 3px;
+  }
+  .staff-photo {
+    background:
+      linear-gradient(90deg, #112e16ee 8%, transparent),
+      url('/field.png') 65% 40% / cover;
+    padding: 18px 21px;
+  }
+  .staff-photo strong {
+    font-size: 30px;
+  }
+  .punch {
+    padding: 20px;
+  }
+  .punch .row {
+    flex-wrap: wrap;
+  }
+  .punch h2,
+  .personal h2 {
+    font-size: 15px;
+  }
+  .records.personal tr {
+    display: table-row;
+  }
+  .records.personal thead {
+    position: static;
+    clip-path: none;
+    width: auto;
+    height: auto;
+  }
+  .records.personal table {
+    display: table;
+  }
+  .records.personal tbody {
+    display: table-row-group;
+  }
+  .personal th,
+  .records.personal td {
+    font-size: 11.5px;
+    padding: 12px 7px;
+  }
+  .personal .pill {
+    font-size: 11px;
+    padding: 4px 8px;
+  }
+  .personal input {
+    height: 34px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 374px) {
+  .signin-side {
+    padding-inline: 17px;
+  }
+  .staff .live {
+    display: none;
+  }
+  .punch h2 {
+    font-size: 14px;
+  }
+  .role-tabs button {
+    gap: 4px;
+    font-size: 12px;
+  }
+  .personal th,
+  .records.personal td {
+    font-size: 10px;
+    padding: 10px 5px;
+  }
+}

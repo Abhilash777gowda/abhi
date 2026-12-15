@@ -10,7 +10,6 @@ import {
   Plus,
   RefreshCw,
   Settings2,
-  Trash2,
   Users,
 } from 'lucide-react';
 import {
@@ -54,7 +53,7 @@ export function Attendance({ data, save, busy, go }: ViewProps) {
     });
   const filtered = rows.filter(
     ({ p, record }) =>
-      matches(query, p.name, p.role, employeeCode(p.id)) &&
+      matches(query, p.name, p.role, employeeCode(p.id), p.email || '') &&
       (status === 'All statuses' || record.status === status),
   );
   const changes = Object.values(edits);
@@ -357,7 +356,7 @@ export function Inventory({ data, open, go }: ViewProps) {
 export function Team({ data, open }: ViewProps) {
   const [query, setQuery] = useState('');
   const active = data.people.filter((p) => !p.archived);
-  const people = active.filter((p) => matches(query, p.name, p.role, employeeCode(p.id)));
+  const people = active.filter((p) => matches(query, p.name, p.role, employeeCode(p.id), p.email || ''));
   return (
     <>
       <PageHeading title="Team members" subtitle={active.length + ' active employees'}>
@@ -402,7 +401,10 @@ export function Team({ data, open }: ViewProps) {
                         <span className="avatar">{initials(p.name)}</span>
                         <div>
                           <strong>{p.name}</strong>
-                          <small>{employeeCode(p.id)}</small>
+                          <small>
+                            {employeeCode(p.id)}
+                            {!data.sample && (p.email ? ' · ' + p.email : ' · No login')}
+                          </small>
                         </div>
                       </div>
                     </td>
@@ -654,16 +656,10 @@ export function Settings({ data, open }: ViewProps) {
             </h2>
             <p>
               {data.sample
-                ? 'This workspace includes sample records. Clear all records before adding real data.'
-                : 'The workspace is using your own records.'}
+                ? 'This disposable demo resets when the server restarts. Connect Supabase before adding real records.'
+                : 'Supabase is connected. Link a confirmed employee login under Team.'}
             </p>
           </div>
-          {data.sample === 1 && (
-            <button className="btn danger" onClick={() => open({ kind: 'clear' })}>
-              <Trash2 size={16} />
-              Clear workspace
-            </button>
-          )}
         </div>
       </section>
     </>

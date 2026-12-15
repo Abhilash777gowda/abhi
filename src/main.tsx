@@ -23,6 +23,9 @@ import { type Data, type Save, type DialogState, AlertBox, formatDate, initials,
 import Dialogs from './Dialogs';
 import '@fontsource-variable/inter';
 import './styles.css';
+import './brand.css';
+import { Brand, Login, Employee, Live } from './Access';
+import { Connection, Denied } from './connection';
 
 const pages = [
   { id: 'dashboard', title: 'Dashboard', icon: LayoutDashboard, View: Dashboard },
@@ -35,6 +38,49 @@ const pages = [
 ];
 function App() {
   const [data, setData] = useState<Data>();
+  const [connection, setConnection] = useState<Connection>();
+  const [online, setOnline] = useState(false);
+  const [initializing, setInitializing] = useState(true);
+  const generation = useRef(0);
+  const notice = useRef('');
+  function endSession(message = '') {
+    generation.current++;
+    notice.current = message;
+    setData(undefined);
+    setDialog(undefined);
+    setOnline(false);
+    setProfile(false);
+    setError('');
+    setToast('');
+    setMobile(false);
+    history.replaceState(null, '', location.pathname);
+    setRoute('');
+  }
+  async function logout() {
+    if (
+      document.querySelector('.save-bar .primary:enabled') &&
+      !window.confirm('Discard unsaved attendance and sign out?')
+    )
+      return;
+    try {
+      await connection?.logout();
+      endSession();
+    } catch {
+      setError('Unable to sign out. Please check your connection.');
+    }
+  }
+  useEffect(() => {
+    Connection.connect()
+      .then(async (client) => {
+        setConnection(client);
+        const initial = await client.restore();
+        if (initial) setData(initial);
+      })
+      .catch(() => {
+        notice.current = 'Unable to load your session. Please try signing in again.';
+      })
+      .finally(() => setInitializing(false));
+  }, []);
   const [route, setRoute] = useState(location.hash.slice(1));
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
@@ -45,23 +91,43 @@ function App() {
   const [profile, setProfile] = useState(false);
   const dropdown = useRef<HTMLDivElement>(null);
   const page = pages.find((p) => p.id === route.split('/')[0]) || pages[0];
+  const access = data?.access;
   useEffect(() => {
+    if (!connection || !access) return;
     let active = true;
+    const editing = () => document.querySelector('dialog[open],.save-bar .primary:enabled');
     const refresh = async () => {
-      if (document.querySelector('dialog[open],.save-bar .primary:enabled')) return;
       try {
-        const response = await fetch('/api/state');
-        if (!response.ok) throw Error();
-        const latest: Data = await response.json();
-        if (active && !document.querySelector('dialog[open],.save-bar .primary:enabled')) {
-          setData((old) => (old && old.revision > latest.revision ? old : latest));
+        const latest = await connection.state();
+        if (!active) return;
+        if (latest.access !== access) {
+          endSession('Your account changed. Sign in again.');
+          return;
         }
-      } catch {
-        if (active) setError('Could not load the workspace.');
+        if (!editing()) setData((old) => (old && latest.revision >= old.revision ? latest : old));
+      } catch (e) {
+        if (!active) return;
+        if (e instanceof Denied) endSession('Please sign in again.');
+        else setOnline(false);
       }
     };
-    refresh();
+    const unsubscribe = connection.subscribe(
+      refresh,
+      () => endSession(),
+      (v) => {
+        if (active) setOnline(v);
+      },
+    );
+    const timer = setInterval(refresh, 30000);
     window.addEventListener('focus', refresh);
+    return () => {
+      active = false;
+      unsubscribe();
+      clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [connection, access]);
+  useEffect(() => {
     const onRoute = () => {
       if (
         document.querySelector('.save-bar .primary:enabled') &&
@@ -90,8 +156,6 @@ function App() {
     document.addEventListener('pointerdown', outside);
     document.addEventListener('keydown', esc);
     return () => {
-      active = false;
-      window.removeEventListener('focus', refresh);
       window.removeEventListener('hashchange', onRoute);
       document.removeEventListener('pointerdown', outside);
       document.removeEventListener('keydown', esc);
@@ -116,38 +180,49 @@ function App() {
   const save: Save = async (path, body, message) => {
     setBusy(true);
     setError('');
+    const session = generation.current;
     try {
-      const res = await fetch('/api/' + path, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...body, revision: data?.revision }),
-      });
-      const result = await res.json();
-      if (!res.ok) {
-        setError(result.error);
-        return false;
-      }
-      setData(result);
+      const result = await connection!.state(path, { ...body, revision: data?.revision });
+      if (generation.current !== session) return false;
+      setData((old) => (old && result.revision >= old.revision ? result : old));
       setToast(message);
       return true;
-    } catch {
-      setError('The server could not be reached. Reload to verify your changes.');
+    } catch (e) {
+      if (e instanceof Denied) endSession('Access changed. Sign in again.');
+      else setError(e instanceof Error ? e.message : 'Unable to save changes.');
       return false;
     } finally {
       setBusy(false);
     }
   };
-  if (!data)
+  if (initializing || !connection)
     return (
       <div className="loading">
-        <img src="/logo.svg" width={64} alt="" />
-        {error || 'Loading workspace…'}
-        {error && (
+        <Brand />
+        {initializing ? (
+          'Loading workspace…'
+        ) : (
           <button className="btn" onClick={() => location.reload()}>
-            Retry
+            Connection failed · Retry
           </button>
         )}
       </div>
+    );
+  if (!data)
+    return (
+      <Login
+        connection={connection}
+        onLogin={(d) => {
+          notice.current = '';
+          setError('');
+          setData(d);
+        }}
+        notice={notice.current}
+      />
+    );
+  if (data.access === 'employee')
+    return (
+      <Employee data={data} save={save} busy={busy} logout={logout} online={online} error={error} />
     );
   const props = { data, go, open, save, busy };
   return (
@@ -157,10 +232,7 @@ function App() {
       )}
       <aside>
         <a className="brand" href="#dashboard" onClick={() => setMobile(false)}>
-          <img src="/logo.svg" alt="" />
-          <span>
-            Krishi Abhi<small>DRONES</small>
-          </span>
+          <Brand />
         </a>
         <nav>
           {['Main menu', 'Workspace'].map((section, i) => (
@@ -209,6 +281,7 @@ function App() {
               Sample data
             </button>
           )}
+          <Live online={online} />
           <div className="date">
             <CalendarDays size={17} />
             {formatDate(data.today, {
@@ -244,6 +317,7 @@ function App() {
               <div className="dropdown panel">
                 <button onClick={() => open({ kind: 'profile' })}>Edit profile</button>
                 <button onClick={() => go('settings')}>Workspace settings</button>
+                <button onClick={logout}>Sign out</button>
               </div>
             )}
           </div>

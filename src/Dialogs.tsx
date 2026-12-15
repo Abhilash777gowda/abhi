@@ -27,7 +27,6 @@ export default function Dialogs({
         stock: 'Update stock',
         profile: 'Edit profile',
         alerts: 'Low stock alerts',
-        clear: 'Clear workspace?',
       }[kind];
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -65,22 +64,19 @@ export default function Dialogs({
         },
         item ? 'Item updated' : 'Item added',
       );
-    else if (kind === 'clear') done = await save('clear', fields, 'Workspace cleared');
     if (done) close();
   };
   const label = archive
     ? 'Archive'
-    : kind === 'clear'
-      ? 'Clear all records'
-      : kind === 'stock'
-        ? direction === 'issue'
-          ? 'Issue stock'
-          : 'Add stock'
-        : kind === 'item' && !item
-          ? 'Add item'
-          : kind === 'person' && !person
-            ? 'Add employee'
-            : 'Save changes';
+    : kind === 'stock'
+      ? direction === 'issue'
+        ? 'Issue stock'
+        : 'Add stock'
+      : kind === 'item' && !item
+        ? 'Add item'
+        : kind === 'person' && !person
+          ? 'Add employee'
+          : 'Save changes';
   return (
     <Modal title={title} close={close}>
       {kind === 'alerts' ? (
@@ -122,6 +118,23 @@ export default function Dialogs({
                       placeholder="e.g. Drone pilot"
                     />
                   </label>
+                  {!data.sample && (
+                    <>
+                      <label>
+                        Employee login email (optional)
+                        <input
+                          type="email"
+                          name="email"
+                          placeholder="pilot@company.com"
+                          defaultValue={person?.email || ''}
+                        />
+                      </label>
+                      <small>
+                        Use a confirmed Supabase Auth email. Leave this blank for attendance records
+                        only. Removing an email revokes portal access.
+                      </small>
+                    </>
+                  )}
                   {!person && (
                     <label>
                       Joining date
@@ -268,18 +281,6 @@ export default function Dialogs({
                   </button>
                 </>
               )}
-              {kind === 'clear' && (
-                <>
-                  <p>
-                    This permanently deletes all employees, inventory, attendance and activity, including
-                    your own changes. Export any records you need first.
-                  </p>
-                  <label>
-                    Type CLEAR to confirm
-                    <input name="confirm" required pattern="CLEAR" autoComplete="off" />
-                  </label>
-                </>
-              )}
             </>
           )}
           <AlertBox message={error} />
@@ -306,7 +307,7 @@ export default function Dialogs({
             </button>
             <button
               type="submit"
-              className={'btn ' + (archive || kind === 'clear' ? 'destructive' : 'primary')}
+              className={'btn ' + (archive ? 'destructive' : 'primary')}
               disabled={busy}
             >
               {busy ? 'Saving…' : label}

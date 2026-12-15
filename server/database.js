@@ -1,7 +1,3 @@
-import { DatabaseSync } from 'node:sqlite';
-import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
-
 const indianDate = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Kolkata',
   year: 'numeric',
@@ -11,68 +7,25 @@ const indianDate = new Intl.DateTimeFormat('en-CA', {
 export const today = () => indianDate.format(new Date());
 export const offset = (date, n) => new Date(Date.parse(date) + n * 86400000).toISOString().slice(0, 10);
 
-export function transaction(db, work) {
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    const result = work();
-    db.exec('COMMIT');
-    return result;
-  } catch (error) {
-    db.exec('ROLLBACK');
-    throw error;
-  }
-}
-
-export function openDatabase(file, seed = true) {
-  if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
-  const db = new DatabaseSync(file);
-  db.exec(`
-    PRAGMA foreign_keys=ON;
-    PRAGMA journal_mode=WAL;
-    PRAGMA busy_timeout=5000;
-    CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY, name TEXT, sample INTEGER, revision INTEGER DEFAULT 0);
-    CREATE TABLE IF NOT EXISTS people (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, role TEXT NOT NULL, joined TEXT NOT NULL, archived TEXT
-    );
-    CREATE TABLE IF NOT EXISTS attendance (
-      person INTEGER REFERENCES people(id), day TEXT NOT NULL,
-      status TEXT NOT NULL CHECK(status IN ('Present', 'Absent', 'On leave')),
-      arrival TEXT, departure TEXT, PRIMARY KEY(person,day)
-    );
-    CREATE TABLE IF NOT EXISTS items (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, category TEXT NOT NULL,
-      sku TEXT NOT NULL UNIQUE COLLATE NOCASE, quantity INTEGER NOT NULL CHECK(quantity >= 0),
-      minimum INTEGER NOT NULL CHECK(minimum >= 0), image TEXT, archived INTEGER DEFAULT 0
-    );
-    CREATE TABLE IF NOT EXISTS events (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, day TEXT NOT NULL,
-      kind TEXT NOT NULL, description TEXT NOT NULL, detail TEXT NOT NULL,
-      teamDelta INTEGER DEFAULT 0, stockDelta INTEGER DEFAULT 0, lowDelta INTEGER DEFAULT 0
-    );
-    CREATE TABLE IF NOT EXISTS website (id INTEGER PRIMARY KEY, content TEXT, updated INTEGER);
-  `);
-  if (!db.prepare('SELECT id FROM settings').get()) {
-    transaction(db, () => {
-      db.prepare('INSERT INTO settings(id,name,sample) VALUES (1,?,?)').run('Abhi Gowda', Number(seed));
-      if (seed) sampleData(db);
+// Fictional, disposable data for the local PostgreSQL preview only.
+export function sampleData() {
+  const people = [],
+    items = [],
+    attendance = [],
+    events = [];
+  function log(kind, description, detail, { team = 0, stock = 0, low = 0, at = Date.now() } = {}) {
+    events.push({
+      id: events.length + 1,
+      kind,
+      description,
+      detail,
+      teamDelta: team,
+      stockDelta: stock,
+      lowDelta: low,
+      at,
+      day: indianDate.format(new Date(at)),
     });
   }
-  return db;
-}
-
-export function log(
-  db,
-  kind,
-  description,
-  detail,
-  { team = 0, stock = 0, low = 0, at = Date.now() } = {},
-) {
-  db.prepare(
-    'INSERT INTO events(at,day,kind,description,detail,teamDelta,stockDelta,lowDelta) VALUES(?,?,?,?,?,?,?,?)',
-  ).run(at, indianDate.format(new Date(at)), kind, description, detail, team, stock, low);
-}
-
-function sampleData(db) {
   const day = today();
   const earlier = (days, minutes = 0) => Date.now() - days * 86400000 - minutes * 60000;
   const employees = [
@@ -109,27 +62,26 @@ function sampleData(db) {
     'Drone pilot',
     'Field assistant',
   ];
-  const addPerson = db.prepare('INSERT INTO people(name,role,joined) VALUES(?,?,?)');
   employees.forEach((name, i) => {
     const ago = i < 20 ? 60 : [12, 9, 5, 2][i - 20];
-    addPerson.run(name, roles[i % roles.length], offset(day, -ago));
-    log(db, 'Team', name + ' joined the team', roles[i % roles.length], { team: 1, at: earlier(ago) });
+    people.push({ id: i + 1, name, role: roles[i % roles.length], joined: offset(day, -ago) });
+    log('Team', name + ' joined the team', roles[i % roles.length], { team: 1, at: earlier(ago) });
   });
-  const mark = db.prepare('INSERT INTO attendance VALUES (?,?,?,?,?)');
   for (let i = 29; i >= 0; i--) {
     const date = offset(day, -i);
-    const count = db.prepare('SELECT count(*) AS n FROM people WHERE joined<=?').get(date).n;
+    const count = people.filter((p) => p.joined <= date).length;
     const present = [21, 18, 22, 20, 17, 21, 19, 17, 20, 16, 18, 20, 17, 18][i % 14];
     const leave = i % 3 === 1 ? 2 : 1;
     for (let j = 0; j < count; j++) {
       const id = ((j + 3 * i) % count) + 1;
-      mark.run(
-        id,
-        date,
-        j < present ? 'Present' : j < present + leave ? 'On leave' : 'Absent',
-        j < present ? '09:00' : null,
-        j < present && i ? '17:30' : null,
-      );
+      if (i === 0 && id === 1) continue; // Leave the demo employee free to check in.
+      attendance.push({
+        person: id,
+        day: date,
+        status: j < present ? 'Present' : j < present + leave ? 'On leave' : 'Absent',
+        arrival: j < present ? '09:00' : null,
+        departure: j < present && i ? '17:30' : null,
+      });
     }
   }
   const products = [
@@ -146,10 +98,9 @@ function sampleData(db) {
     ['Hose Connector', 'CON-004', 'Spraying', 86, 16, null],
     ['Filter Mesh', 'FIL-005', 'Spraying', 107, 20, null],
   ];
-  const insert = db.prepare(
-    'INSERT INTO items(name,sku,category,quantity,minimum,image) VALUES(?,?,?,?,?,?)',
+  products.forEach(([name, sku, category, quantity, minimum, image], i) =>
+    items.push({ id: i + 1, name, sku, category, quantity, minimum, image, archived: false }),
   );
-  products.forEach((row) => insert.run(...row));
   for (const [ago, minutes, index, stock, low] of [
     [14, 0, 0, -10, 1],
     [11, 0, 10, 32, 0],
@@ -167,18 +118,14 @@ function sampleData(db) {
     [0, 42, 0, -2, 0],
   ]) {
     log(
-      db,
       'Inventory',
       products[index][0] + (stock > 0 ? ' restocked' : ' issued'),
       Math.abs(stock) + ' units ' + (stock > 0 ? 'received' : 'issued'),
       { stock, low, at: earlier(ago, minutes) },
     );
   }
-  log(
-    db,
-    'Attendance',
-    'Attendance marked for 24 employees',
-    day + ' · 21 present, 2 absent, 1 on leave',
-    { at: earlier(0, 15) },
-  );
+  log('Attendance', 'Attendance marked for 23 employees', day + ' · 20 present, 2 absent, 1 on leave', {
+    at: earlier(0, 15),
+  });
+  return { people, items, attendance, events };
 }
