@@ -157,9 +157,8 @@ export default function Login({
   onLogin: (data: Data) => void;
   notice: string | PendingAccess;
 }) {
-  const firstMode = (role: Role) => (role === 'admin' && !connection.demo ? 'signin' : 'password');
   const [role, setRole] = useState<Role>(connection.initialRole);
-  const [mode, setMode] = useState<Mode>(connection.recovering ? 'reset' : firstMode(role));
+  const [mode, setMode] = useState<Mode>(connection.recovering ? 'reset' : 'password');
   const [sent, setSent] = useState<EmailAction>();
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
@@ -293,7 +292,7 @@ export default function Login({
                         if (role === r) return;
                         setRole(r);
                         setEmail('');
-                        show(firstMode(r));
+                        show('password');
                       }}
                     >
                       {r === 'admin' ? <ShieldCheck size={18} /> : <UserRound size={18} />}
@@ -401,7 +400,7 @@ export default function Login({
               onClick={() =>
                 run(async () => {
                   if (connection.recovering) await connection.logout();
-                  show(sent === 'signup' ? 'password' : firstMode(role));
+                  show('password');
                 })
               }
             >

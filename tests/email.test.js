@@ -218,3 +218,21 @@ test('The sign-in form reports a rejected email request', async (t) => {
   const { client } = await setup(t, 'disabled');
   await assert.rejects(client.sendLink('signin', 'admin', email), /Unable to send/);
 });
+
+for (const role of ['admin', 'employee']) {
+  test('A signed-in ' + role + ' can change their own assigned password', async (t) => {
+    const { client, requests } = await setup(t, role);
+    assert.equal((await client.login(role, email, 'first-password')).access, role);
+    await assert.rejects(client.changePassword('first-password', 'first-password'), /different/);
+    await client.changePassword('first-password', 'replacement-password');
+    assert.deepEqual(
+      requests.map((r) => r.path),
+      ['token', 'kad_state', 'user'],
+    );
+    assert.equal(requests[2].body.current_password, 'first-password');
+    assert.equal(requests[2].body.password, 'replacement-password');
+    assert.equal(requests[2].body.email, undefined);
+    assert.equal((await client.restore()).access, role);
+    await client.logout();
+  });
+}

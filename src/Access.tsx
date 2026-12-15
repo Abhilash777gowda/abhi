@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
-import { LogIn, LogOut, CalendarDays, Clock3, CheckCircle2, Radio } from 'lucide-react';
-import { type ViewProps, AlertBox, formatDate, Empty, initials } from './shared';
+import { useState, useEffect, type FormEvent } from 'react';
+import { LogIn, LogOut, CalendarDays, Clock3, CheckCircle2, Radio, KeyRound } from 'lucide-react';
+import { type ViewProps, AlertBox, formatDate, Empty, initials, Modal } from './shared';
+import type { Connection } from './connection';
 
 export function Brand() {
   return (
@@ -21,14 +22,96 @@ export function Live({ online }: { online: boolean }) {
     </span>
   );
 }
+
+export function PasswordChange({ connection, close }: { connection: Connection; close: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState('');
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const password = String(form.get('password'));
+    if (password !== form.get('confirm')) {
+      setError('The passwords do not match. Please try again.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await connection.changePassword(String(form.get('current')), password);
+      setSaved(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to change your password.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal
+      title="Change password"
+      close={() => {
+        if (!busy) close();
+      }}
+    >
+      {saved ? (
+        <>
+          <div className="auth-info" role="status">
+            <CheckCircle2 size={18} /> Password changed. Use your new password next time you sign in.
+          </div>
+          <button type="button" className="btn primary" onClick={close}>
+            Done
+          </button>
+        </>
+      ) : (
+        <form onSubmit={submit}>
+          <label>
+            Current password
+            <input type="password" name="current" required autoComplete="current-password" />
+          </label>
+          <label>
+            New password
+            <input
+              type="password"
+              name="password"
+              required
+              minLength={8}
+              placeholder="At least 8 characters"
+              autoComplete="new-password"
+            />
+          </label>
+          <label>
+            Confirm new password
+            <input type="password" name="confirm" required minLength={8} autoComplete="new-password" />
+          </label>
+          <AlertBox message={error} />
+          <div className="actions buttons">
+            <button type="button" className="btn" disabled={busy} onClick={close}>
+              Cancel
+            </button>
+            <button type="submit" className="btn primary" disabled={busy}>
+              {busy ? 'Saving…' : 'Save password'}
+            </button>
+          </div>
+        </form>
+      )}
+    </Modal>
+  );
+}
+
 export function Employee({
   data,
   save,
   busy,
   logout,
+  changePassword,
   online,
   error,
-}: Pick<ViewProps, 'data' | 'save' | 'busy'> & { logout: () => void; online: boolean; error: string }) {
+}: Pick<ViewProps, 'data' | 'save' | 'busy'> & {
+  logout: () => void;
+  changePassword: () => void;
+  online: boolean;
+  error: string;
+}) {
   const [month, setMonth] = useState(data.today.slice(0, 7));
   const state = data.attendance.find((r) => r.day === data.today);
   const finished = !!state?.departure;
@@ -63,6 +146,11 @@ export function Employee({
             <p>
               {data.people[0].role} · Employee portal{data.sample ? ' · Sample data' : ''}
             </p>
+            {!data.sample && (
+              <button type="button" className="link" onClick={changePassword}>
+                <KeyRound size={15} /> Change password
+              </button>
+            )}
           </div>
           <span className="avatar">{initials(data.name)}</span>
         </div>

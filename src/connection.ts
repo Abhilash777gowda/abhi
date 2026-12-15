@@ -204,6 +204,13 @@ export class Connection {
     await this.logout();
   }
 
+  async changePassword(currentPassword: string, password: string) {
+    if (!this.client || this.recovering) throw new Error('Sign in to change your password.');
+    if (currentPassword === password) throw new Error('Choose a different password.');
+    const { error } = await this.client.auth.updateUser({ current_password: currentPassword, password });
+    checkAuth(error);
+  }
+
   async login(role: Role, email: string, password: string) {
     if (!this.client) return api('demo/login', { role, email, password }) as Promise<Data>;
     const { error } = await this.client.auth.signInWithPassword({ email, password });

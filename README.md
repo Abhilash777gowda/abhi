@@ -48,7 +48,16 @@ NODE_ENV=production
 ```
 
 5. Run `npm run build` then `npm start`. After changing settings restart Node. In production the server refuses to start without both project values. The browser needs HTTPS and secure WebSocket access to the project host. Use HTTPS for the deployed app.
-6. Choose **Administrator**, enter the linked address and select **Send sign-in email**. Enter the emailed code or open the link in the same browser profile. **Use password** also works if you already have a password.
+6. Choose **Administrator** and sign in with the linked email and password. To sign in without a password, choose **Sign in by email**, request an email and enter the code or open the link in the same browser profile.
+
+## Assign a password to a new team member
+
+1. Verify the person's identity and email address. In Supabase **Authentication → Users**, check whether they already have an account. Preserve existing passwords. For a new account, select **Add user → Create new user** and set a different random initial password for each person using a password manager. Confirm only addresses whose ownership you have verified.
+2. Link the confirmed user to the correct role. For an employee, use **Team → Add employee** or edit their existing record and enter their email. Only the project owner should assign an administrator using the SQL in the setup section above.
+3. Deliver each initial password privately to its owner. On the sign-in screen the user selects their role and enters their email and password. No email link is required for an already confirmed password account.
+4. Ask the user to change the password after signing in. Employees can select **Change password** under their name. Administrators can open their profile menu and select **Change password**. Enter the assigned password and the new password twice. This action updates only the signed-in user's Supabase Auth account.
+
+Password changes are voluntary. Enable the Supabase Auth setting that requires the current password for changes if you want Supabase to enforce that check. **Forgot password?** still requires email delivery. Keep all personal email lists and initial passwords out of the repository and public files.
 
 ## Set up email delivery and verification
 

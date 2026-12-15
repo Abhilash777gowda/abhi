@@ -24,7 +24,7 @@ import Dialogs from './Dialogs';
 import '@fontsource-variable/inter';
 import './styles.css';
 import './brand.css';
-import { Brand, Employee, Live } from './Access';
+import { Brand, Employee, Live, PasswordChange } from './Access';
 import Login from './Login';
 import { Connection, Denied, PendingAccess } from './connection';
 
@@ -42,6 +42,7 @@ function App() {
   const [connection, setConnection] = useState<Connection>();
   const [online, setOnline] = useState(false);
   const [initializing, setInitializing] = useState(true);
+  const [changingPassword, setChangingPassword] = useState(false);
   const generation = useRef(0);
   const notice = useRef<string | PendingAccess>('');
   function endSession(message = '') {
@@ -51,6 +52,7 @@ function App() {
     setDialog(undefined);
     setOnline(false);
     setProfile(false);
+    setChangingPassword(false);
     setError('');
     setToast('');
     setMobile(false);
@@ -226,9 +228,23 @@ function App() {
         notice={notice.current}
       />
     );
+  const passwordDialog = changingPassword && !connection.demo && (
+    <PasswordChange connection={connection} close={() => setChangingPassword(false)} />
+  );
   if (data.access === 'employee')
     return (
-      <Employee data={data} save={save} busy={busy} logout={logout} online={online} error={error} />
+      <>
+        <Employee
+          data={data}
+          save={save}
+          busy={busy}
+          logout={logout}
+          online={online}
+          error={error}
+          changePassword={() => setChangingPassword(true)}
+        />
+        {passwordDialog}
+      </>
     );
   const props = { data, go, open, save, busy };
   return (
@@ -322,6 +338,16 @@ function App() {
             {profile && (
               <div className="dropdown panel">
                 <button onClick={() => open({ kind: 'profile' })}>Edit profile</button>
+                {!connection.demo && (
+                  <button
+                    onClick={() => {
+                      setProfile(false);
+                      setChangingPassword(true);
+                    }}
+                  >
+                    Change password
+                  </button>
+                )}
                 <button onClick={() => go('settings')}>Workspace settings</button>
                 <button onClick={logout}>Sign out</button>
               </div>
@@ -340,6 +366,7 @@ function App() {
           )}
         </main>
       </div>
+      {passwordDialog}
       {dialog && (
         <Dialogs
           {...props}

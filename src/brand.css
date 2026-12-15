@@ -384,6 +384,10 @@ nav .active svg {
 .employee-title p {
   margin-top: 6px;
 }
+.employee-title .link {
+  margin-top: 8px;
+  min-height: 28px;
+}
 .employee-main {
   display: grid;
   grid-template-columns: 1.23fr 1fr;
