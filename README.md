@@ -2,6 +2,17 @@
 
 The operations portal uses React, Express, Supabase Auth, PostgreSQL and Supabase Realtime. Administrators manage employees, attendance, inventory, reports and exports. Employees see their own attendance history and can check in and out for the current day. All attendance dates use Indian Standard Time.
 
+## Deploy for employees
+
+The ChatGPT preview is private to the workspace owner. Use the hosted site's HTTPS address for employee access and email links. Existing projects using `001_operations.sql` need no new SQL.
+
+1. [Deploy the repository on Render](https://render.com/deploy?repo=https://github.com/Abhilash777gowda/abhi) or choose **New → Blueprint** in Render. Connect the GitHub repository and select `main`. The included [render.yaml](render.yaml) runs the frontend and backend together as one Node web service. Review the free plan and Singapore region before deploying. Free services can take time to wake up after inactivity.
+2. In the Render setup form, set `SUPABASE_URL` to your Supabase project URL and `SUPABASE_PUBLISHABLE_KEY` to the publishable key from the project's **Connect** dialog. Both values are visible to browsers. Never use a service role key, database password or other secret here. Click **Deploy** and wait for **Live**.
+3. Copy the actual HTTPS web service address from Render. In Supabase **Authentication → URL Configuration**, set **Site URL** to that address and add the same URL with a trailing slash to **Redirect URLs**. For example, if Render gives you `https://example.onrender.com`, add `https://example.onrender.com/`. Avoid wildcards.
+4. Follow [Set up email delivery and verification](#set-up-email-delivery-and-verification) below. Request a fresh message from the hosted site. Emails requested from an older preview can still point there. Test registration and sign-in before sharing the Render address with employees. They only need their portal account.
+
+The blueprint leaves automatic code deployments off. Use **Manual Deploy → Deploy latest commit** on Render to publish future updates.
+
 ## Try the sample workspace
 
 Use Node.js 24. In the project directory run the following commands.
@@ -37,21 +48,29 @@ NODE_ENV=production
 ```
 
 5. Run `npm run build` then `npm start`. After changing settings restart Node. In production the server refuses to start without both project values. The browser needs HTTPS and secure WebSocket access to the project host. Use HTTPS for the deployed app.
-6. Choose **Administrator**, enter the linked address and select **Email me a sign-in link**. Open the email in the same browser profile. **Use password** also works if you already have a password.
+6. Choose **Administrator**, enter the linked address and select **Send sign-in email**. Enter the emailed code or open the link in the same browser profile. **Use password** also works if you already have a password.
 
-## Set up email delivery and redirects
+## Set up email delivery and verification
 
-Existing workspaces using `001_operations.sql` need no additional SQL for this update.
+1. Enable the email provider, **Allow new users to sign up** and **Confirm email** under Supabase Authentication. To use links, add the exact portal address under **URL Configuration → Redirect URLs**. For local testing, add `http://localhost:3000/` separately.
+2. Configure custom SMTP in Supabase for staff delivery. Supabase's built-in mailer is rate-limited and restricts recipients to members of the Supabase project team. Check Auth logs for delivery errors.
+3. To let users verify directly in the open portal, edit the **Confirm signup**, **Magic Link** and **Reset Password** email templates in Supabase **Authentication → Emails**. Save this snippet in the body of each template. Keep the existing `{{ .ConfirmationURL }}` link if users should have both options. For code-only emails, replace the link with this snippet.
 
-1. In Supabase **Authentication → URL Configuration**, add the exact portal address to **Redirect URLs**, including the trailing slash, for example `https://portal.example.com/`. Use your own HTTPS origin. Set **Site URL** to the production portal when deployed. For local testing, add `http://localhost:3000/` separately. Avoid wildcards. A private preview works only for its owner.
-2. In the Auth settings, enable the email provider, **Allow new users to sign up** and **Confirm email**. Keep the `{{ .ConfirmationURL }}` link in the **Magic Link**, **Confirm signup** and **Reset Password** email templates. The app expects links, not numeric codes.
-3. Configure custom SMTP in Supabase for staff delivery. Supabase's built-in mailer is rate-limited and restricts recipients to members of the Supabase project team. Check Auth logs for delivery errors.
+```html
+<p>Enter this one-time code in the Krishi Abhi Drones portal.</p>
+<p><strong>{{ .Token }}</strong></p>
+<p>Keep this code private. If you did not request it, ignore this email.</p>
+```
+
+Request a new email after saving. Enter the code in the original tab and click **Verify code**. Use either the code or the link once per email. The app sends codes directly to Supabase. It never sends them to the Express backend.
+
+If a signup link asks for ChatGPT access, the redirect went to the private preview. Supabase may already have confirmed the address. Return to the original tab and click **Sign in with password**. If Supabase still needs confirmation, use **Resend verification email** and enter the new code. The project owner can check confirmation status in **Authentication → Users**.
 
 ### Sign-in, password recovery and employee registration
 
-- **Sign in by email** works for existing accounts. The portal sends a one-time link and checks the account's assigned role when the link opens. Open the latest link using the same browser profile and device that requested it. A new tab is fine. If a link redirects to the wrong site, check **Redirect URLs**, save the correct address and request another link.
-- **Forgot password?** lets an administrator or employee set a first password or replace a forgotten one. Open the reset link, enter the new password twice and sign in again. Use at least eight characters and meet any stronger rules configured in Supabase.
-- **Employee → Register** creates a Supabase Auth account. The employee verifies the work email through the link and tells the administrator which address they used. An unverified address can request another confirmation from the sign-in page after trying to sign in with a password.
+- **Sign in by email** works for existing accounts. The portal checks the account's assigned role after verification. Enter the code in the original tab or open the latest link using the same browser profile and device that requested it.
+- **Forgot password?** lets an administrator or employee set a first password or replace a forgotten one. Verify the reset email, enter the new password twice and sign in again. Use at least eight characters and meet any stronger rules configured in Supabase.
+- **Employee → Register** creates a Supabase Auth account. The employee verifies the work email and tells the administrator which address they used. An unverified address can request another confirmation from the sign-in page after trying to sign in with a password.
 - **Administrator → Team → Add employee** or **Edit** links an account. Verify the employee's identity and enter the same confirmed address in **Employee login email**. Only then can the employee access their own records. Leave the field empty to keep an attendance record without a login. Clearing it or archiving the employee revokes their workspace access. Registration cannot grant administrator privileges.
 
 ## Verify the connection

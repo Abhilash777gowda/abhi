@@ -70,11 +70,15 @@ function Inbox({
   action,
   email,
   busy,
+  error,
+  verify,
   resend,
 }: {
   action: EmailAction;
   email: string;
   busy: boolean;
+  error: string;
+  verify: (code: string) => void;
   resend: () => void;
 }) {
   const [seconds, setSeconds] = useState(60);
@@ -89,15 +93,45 @@ function Inbox({
       <h2>Check your email</h2>
       <p role="status">
         {action === 'signup'
-          ? 'Check for a verification link at '
-          : 'If you have an account, we’ll send a ' +
+          ? 'Look for a verification email at '
+          : 'If you have an account, check for a ' +
             (action === 'recovery' ? 'password reset' : 'sign-in') +
-            ' link to '}
+            ' email at '}
         <strong>{email}</strong>.
       </p>
-      <p>Open the latest link in this browser. Check your spam folder if it hasn’t arrived.</p>
-      {action === 'signup' && (
-        <p>After verification, ask your administrator to link this email under Team.</p>
+      <p>Enter the code here if your email includes one. Otherwise, open the link in this browser.</p>
+      <form
+        className="verify-code"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const input = event.currentTarget.elements.namedItem('code') as HTMLInputElement;
+          verify(input.value);
+          input.value = '';
+        }}
+      >
+        <label htmlFor="code">Email verification code</label>
+        <div className="code-row">
+          <input
+            id="code"
+            name="code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            placeholder="Enter code"
+            maxLength={19}
+            required
+            disabled={busy}
+          />
+          <button className="btn primary" disabled={busy} type="submit">
+            Verify code
+          </button>
+        </div>
+        <AlertBox message={error} />
+      </form>
+      {action === 'signup' && location.hostname.endsWith('--preview.chatgpt.site') && (
+        <p>
+          If the link asks for a ChatGPT login, return here and try signing in with your employee
+          password.
+        </p>
       )}
       <button
         className="link"
@@ -152,8 +186,10 @@ export default function Login({
     try {
       await action();
     } catch (e) {
-      if (e instanceof PendingAccess) setInfo(e.message);
-      else {
+      if (e instanceof PendingAccess) {
+        show('password');
+        setInfo(e.message);
+      } else {
         setUnconfirmed(e instanceof UnconfirmedEmail);
         setError(e instanceof Error ? e.message : 'Please try again.');
       }
@@ -165,6 +201,12 @@ export default function Login({
   async function send(action: EmailAction) {
     await connection.sendLink(action, role, email.trim());
     setSent(action);
+  }
+
+  async function verify(action: EmailAction, code: string) {
+    const data = await connection.verifyCode(action, role, email.trim(), code);
+    if (data) onLogin(data);
+    else show('reset');
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -200,17 +242,17 @@ export default function Login({
     reset: 'Set your password',
   }[mode];
   const description = {
-    signin: 'Get a secure sign-in link by email. No password needed.',
+    signin: 'Sign in by email. No password needed.',
     password: 'Choose your role to sign in.',
     signup: 'Verify your work email, then ask your administrator to link it to your employee record.',
-    recovery: 'Enter your account email to get a link to set a new password.',
+    recovery: 'Verify your account email to set a new password.',
     reset: 'Choose a new password for your ' + labels[role].toLowerCase() + ' account.',
   }[mode];
   const button = {
-    signin: 'Email me a sign-in link',
+    signin: 'Send sign-in email',
     password: 'Sign in as ' + labels[role].toLowerCase(),
     signup: 'Register and verify email',
-    recovery: 'Send reset link',
+    recovery: 'Send reset email',
     reset: 'Save password',
   }[mode];
 
@@ -227,10 +269,14 @@ export default function Login({
         <div className="signin">
           <Brand />
           {sent ? (
-            <>
-              <Inbox action={sent} email={email} busy={busy} resend={() => run(() => send(sent))} />
-              <AlertBox message={error} />
-            </>
+            <Inbox
+              action={sent}
+              email={email}
+              busy={busy}
+              error={error}
+              verify={(code) => run(() => verify(sent, code))}
+              resend={() => run(() => send(sent))}
+            />
           ) : (
             <>
               <h2>{title}</h2>
@@ -331,7 +377,7 @@ export default function Login({
                   ) : (
                     <>
                       <Mail size={16} />
-                      Use email link
+                      Sign in by email
                     </>
                   )}
                 </button>
@@ -355,11 +401,11 @@ export default function Login({
               onClick={() =>
                 run(async () => {
                   if (connection.recovering) await connection.logout();
-                  show(firstMode(role));
+                  show(sent === 'signup' ? 'password' : firstMode(role));
                 })
               }
             >
-              <ArrowLeft size={16} /> Back to sign in
+              <ArrowLeft size={16} /> {sent === 'signup' ? 'Sign in with password' : 'Back to sign in'}
             </button>
           )}
         </div>

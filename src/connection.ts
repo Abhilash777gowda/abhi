@@ -24,12 +24,30 @@ function authStorage({ localStorage, sessionStorage }: Window) {
 const emailRole = 'kad:email-role';
 const recoveryRole = 'kad:recovery-role';
 const linkError =
-  'This link expired or could not be verified. Request a new link and open it in the same browser.';
+  'This link expired or could not be verified. If you registered, try signing in with your password. Otherwise request a new email and open it in the same browser.';
 
 function checkAuth(error: AuthError | null) {
   if (!error) return;
   if (error.code === 'email_not_confirmed')
     throw new UnconfirmedEmail('Verify your email before signing in.');
+  if (error.code === 'otp_expired')
+    throw new Error(
+      'This code is incorrect, expired or already used. Check the latest email or request a new one.',
+    );
+  if (error.code === 'email_address_not_authorized')
+    throw new Error(
+      'Supabase cannot send to this address. Ask the project owner to configure custom SMTP for staff email.',
+    );
+  if (error.code === 'over_email_send_rate_limit')
+    throw new Error(
+      'The email sending limit has been reached. Wait before requesting another email or contact your administrator.',
+    );
+  if (error.code === 'otp_disabled' || error.code === 'user_not_found')
+    throw new Error(
+      'Unable to send a sign-in email. Use your registered address. New employees can choose Employee → Register.',
+    );
+  if (error.code === 'email_exists' || error.code === 'user_already_exists')
+    throw new Error('Try signing in with your password or use Forgot password to recover your account.');
   if (error.status === 429)
     throw new Error('Too many requests. Wait a few minutes before trying again.');
   if (error.code === 'signup_disabled')
@@ -96,7 +114,7 @@ export class Connection {
       history.replaceState(null, '', location.pathname);
       this.initialRole = window.localStorage.getItem(emailRole) === 'employee' ? 'employee' : 'admin';
       if (!code || failed) throw new Error(linkError);
-      // Only the SDK's successful recovery exchange can start password setup.
+      // Only start password setup for a successful recovery exchange.
       let recovery = false;
       const {
         data: { subscription },
@@ -139,10 +157,31 @@ export class Connection {
         email,
         options: { emailRedirectTo, shouldCreateUser: false },
       });
-      // Give the same response for an unknown address as for an existing account.
-      if (error?.code !== 'otp_disabled' && error?.code !== 'user_not_found') checkAuth(error);
+      checkAuth(error);
     }
     window.localStorage.setItem(emailRole, role);
+  }
+
+  async verifyCode(action: EmailAction, role: Role, email: string, code: string) {
+    const token = code.replace(/\s/g, '');
+    if (!/^\d{6,10}$/.test(token)) throw new Error('Enter the numeric code from your email.');
+    // Supabase verifies the code directly in this tab. No browser redirect or app server
+    // is involved, even if the user reads the message on another device.
+    const { data, error } = await this.client!.auth.verifyOtp({
+      email,
+      token,
+      type: action === 'recovery' ? 'recovery' : 'email',
+    });
+    checkAuth(error);
+    if (!data.session) throw new Error('Verification did not complete. Please request a new email.');
+    window.localStorage.removeItem(emailRole);
+    if (action === 'recovery') {
+      window.sessionStorage.setItem(recoveryRole, role);
+      this.recovering = true;
+      return null;
+    }
+    window.sessionStorage.removeItem(recoveryRole);
+    return this.workspace(role);
   }
 
   async register(email: string, password: string) {

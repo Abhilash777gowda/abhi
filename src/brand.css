@@ -315,6 +315,31 @@ nav .active svg {
   color: var(--ink);
   overflow-wrap: anywhere;
 }
+.verify-code {
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+  padding: 6px 0;
+  color: var(--ink);
+}
+.code-row {
+  display: flex;
+  gap: 10px;
+}
+.code-row input,
+.code-row .btn {
+  height: 46px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.code-row input {
+  flex: 1;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.verify-code .error {
+  margin-top: 12px;
+}
 .signin-side,
 .signin,
 .inbox p {

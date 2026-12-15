@@ -46,10 +46,17 @@ async function setup(t, access = 'admin') {
     switch (path) {
       case 'signup':
         return Response.json(user);
+      case 'verify':
+        if (access === 'expired')
+          return Response.json({ error_code: 'otp_expired', msg: 'Expired' }, { status: 403 });
+        return Response.json(session);
       case 'resend':
-      case 'otp':
       case 'recover':
       case 'logout':
+        return Response.json({});
+      case 'otp':
+        if (access === 'disabled')
+          return Response.json({ error_code: 'otp_disabled', msg: 'Disabled' }, { status: 422 });
         return Response.json({});
       case 'token':
         if (url.searchParams.get('grant_type') === 'password' && access === 'unconfirmed')
@@ -155,4 +162,59 @@ test('Expired links and callbacks from a different browser cannot start recovery
   assert.equal(location.hash, '');
   assert.equal(client.recovering, false);
   assert.equal(requests.length, 0);
+});
+
+test('Email codes work in the original tab without an email redirect', async (t) => {
+  const { client, requests } = await setup(t);
+  await client.sendLink('signin', 'admin', email);
+  const account = await client.verifyCode('signin', 'admin', email, '0123 4567');
+  assert.equal(account.access, 'admin');
+  assert.deepEqual(
+    requests.map((r) => r.path),
+    ['otp', 'verify', 'kad_state'],
+  );
+  assert.equal(requests[1].body.type, 'email');
+  assert.equal(requests[1].body.email, email);
+  assert.equal(requests[1].body.token, '01234567');
+  assert.equal(requests[1].redirect, null);
+  assert.equal(client.recovering, false);
+  await client.logout();
+});
+
+test('An employee still needs administrator approval after entering a signup code', async (t) => {
+  const { client, requests } = await setup(t, null);
+  await client.register(email, 'example1');
+  await assert.rejects(client.verifyCode('signup', 'employee', email, '012345'), PendingAccess);
+  assert.equal(requests[1].body.type, 'email');
+  assert.equal(requests.at(-1).path, 'logout');
+  assert.equal(await client.restore(), null);
+});
+
+test('A recovery code opens password setup only, even after reload', async (t) => {
+  const { client, requests } = await setup(t);
+  await client.sendLink('recovery', 'admin', email);
+  assert.equal(await client.verifyCode('recovery', 'admin', email, '012345'), null);
+  assert.equal(requests[1].body.type, 'recovery');
+  assert.equal(client.recovering, true);
+  const next = await Connection.connect();
+  assert.equal(await next.restore(), null);
+  await next.resetPassword('example2');
+  assert.deepEqual(
+    requests.map((r) => r.path),
+    ['recover', 'verify', 'user', 'logout'],
+  );
+});
+
+test('Invalid and expired codes never start password setup', async (t) => {
+  const { client, requests } = await setup(t, 'expired');
+  await assert.rejects(client.verifyCode('recovery', 'admin', email, 'abc'), /numeric code/);
+  assert.equal(requests.length, 0);
+  await assert.rejects(client.verifyCode('recovery', 'admin', email, '012345'), /expired/);
+  assert.equal(client.recovering, false);
+  assert.equal(await client.restore(), null);
+});
+
+test('The sign-in form reports a rejected email request', async (t) => {
+  const { client } = await setup(t, 'disabled');
+  await assert.rejects(client.sendLink('signin', 'admin', email), /Unable to send/);
 });
