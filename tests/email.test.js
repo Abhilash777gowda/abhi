@@ -45,6 +45,11 @@ async function setup(t, access = 'admin') {
     requests.push({ path, body, redirect: url.searchParams.get('redirect_to') });
     switch (path) {
       case 'signup':
+        if (access === 'signup-error')
+          return Response.json(
+            { error_code: 'unexpected_failure', msg: 'Database error saving new user' },
+            { status: 500 },
+          );
         return Response.json(user);
       case 'verify':
         if (access === 'expired')
@@ -94,7 +99,14 @@ async function setup(t, access = 'admin') {
     globalThis.location = new URL('/?code=example', origin);
     return Connection.connect();
   };
-  return { client, requests, openLink };
+  return {
+    client,
+    requests,
+    openLink,
+    unlink() {
+      access = null;
+    },
+  };
 }
 
 test('Email sign-in never signs up users and checks the account returned by PostgreSQL', async (t) => {
@@ -150,6 +162,26 @@ test('Registration and resend use verification email and grant no access to an u
 test('Unconfirmed accounts are prompted to verify', async (t) => {
   const { client } = await setup(t, 'unconfirmed');
   await assert.rejects(client.login('employee', email, 'example1'), UnconfirmedEmail);
+});
+
+test('A failed database insert directs the employee to an administrator before verification', async (t) => {
+  const { client, requests } = await setup(t, 'signup-error');
+  await assert.rejects(client.register(email, 'example1'), /administrator.*database/i);
+  assert.deepEqual(
+    requests.map((r) => r.path),
+    ['signup'],
+  );
+  assert.equal(await client.restore(), null);
+});
+
+test('An employee unlinked during a reload gets employee instructions and a cleared session', async (t) => {
+  const { client, unlink } = await setup(t, 'employee');
+  await client.login('employee', email, 'first-password');
+  unlink();
+  const tab = await Connection.connect();
+  await assert.rejects(tab.restore(), (e) => e instanceof PendingAccess && /employee record/.test(e.message));
+  assert.equal(tab.initialRole, 'employee');
+  assert.equal(await tab.restore(), null);
 });
 
 test('An employee cannot sign into the administrator portal via email', async (t) => {

@@ -88,6 +88,14 @@ If a signup link asks for ChatGPT access, the redirect went to the private previ
 - **Employee → Register** creates a Supabase Auth account. The employee verifies the work email and tells the administrator which address they used. An unverified address can request another confirmation from the sign-in page after trying to sign in with a password.
 - **Administrator → Team → Add employee** or **Edit** links an account. Verify the employee's identity and enter the same confirmed address in **Employee login email**. Only then can the employee access their own records. Leave the field empty to keep an attendance record without a login. Clearing it or archiving the employee revokes their workspace access. Registration cannot grant administrator privileges.
 
+### If Supabase reports a database error creating a user
+
+Check the **Postgres Logs** for the failed signup. If the error names a missing `public.profiles` table in `public.handle_new_auth_user()`, a pre-existing Auth trigger can roll back the signup before email verification. The portal uses `kad.accounts` for access and does not install this trigger.
+
+Prefer restoring the original table from its schema or backup, especially for a shared project. If that is unavailable, review the [optional profile repair](supabase/repairs/missing_profiles.sql) and run the entire file once in SQL Editor as the trigger function owner. It checks for the expected trigger and insert columns before creating an empty table with a UUID `id` and text `email`, `full_name` and `role`. It restricts reads and writes and cannot recover old rows or policies. It leaves existing accounts and the trigger in place.
+
+After **Profiles ready**, retry one signup and link the confirmed account in **Team**. If the script stops or the logs point to a different cause, review the original trigger and schema before proceeding. This script is separate from the standard migrations. Deploying the app does not run it.
+
 ## Verify the connection
 
 - The sign-in form should have blank fields and no demo label. Test both accounts in separate browser sessions. Employee check-in should appear in Recent activity without a manual refresh. Verify that an admin correction reaches the employee's My attendance view.

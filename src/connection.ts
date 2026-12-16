@@ -53,6 +53,10 @@ function checkAuth(error: AuthError | null) {
     throw new Error('Too many requests. Wait a few minutes before trying again.');
   if (error.code === 'signup_disabled')
     throw new Error('Registration is disabled. Contact your administrator.');
+  if (/database error (saving|creating) new user/i.test(error.message))
+    throw new Error(
+      'Registration failed. Ask your administrator to check the Supabase database logs before you try again.',
+    );
   throw new Error(error.message);
 }
 
@@ -151,6 +155,9 @@ export class Connection {
       this.recovering = true;
       return null;
     }
+    // Keep the selected portal for the sign-in form if membership changed during reload.
+    if (!code)
+      this.initialRole = window.sessionStorage.getItem(activeRole) === 'employee' ? 'employee' : 'admin';
     return this.workspace(code ? this.initialRole : undefined);
   }
 
@@ -238,7 +245,7 @@ export class Connection {
       await this.logout();
       if (error instanceof Denied && error.message.includes('not linked'))
         throw new PendingAccess(
-          role === 'employee'
+          (role ?? this.initialRole) === 'employee'
             ? 'Your email is verified. Ask your administrator to link this address to your employee record under Team, then sign in.'
             : 'Your email is verified. Ask the project owner to link your administrator account before signing in.',
         );
