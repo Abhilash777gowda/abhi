@@ -2,7 +2,7 @@ import type { SupabaseClient, AuthError } from '@supabase/supabase-js';
 import type { Data } from './shared';
 
 export type Role = 'admin' | 'employee';
-export type EmailAction = 'signin' | 'signup' | 'recovery';
+export type EmailAction = 'signup' | 'recovery';
 export const previewUsers = {
   admin: { email: 'admin@demo.invalid', password: 'AdminDemo24' },
   employee: { email: 'pilot@demo.invalid', password: 'PilotDemo24' },
@@ -42,10 +42,6 @@ function checkAuth(error: AuthError | null) {
   if (error.code === 'over_email_send_rate_limit')
     throw new Error(
       'The email sending limit has been reached. Wait before requesting another email or contact your administrator.',
-    );
-  if (error.code === 'otp_disabled' || error.code === 'user_not_found')
-    throw new Error(
-      'Unable to send a sign-in email. Use your registered address. New employees can choose Employee → Register.',
     );
   if (error.code === 'email_exists' || error.code === 'user_already_exists')
     throw new Error('Try signing in with your password or use Forgot password to recover your account.');
@@ -139,9 +135,9 @@ export class Connection {
       } finally {
         subscription.unsubscribe();
       }
-      if (recovery) window.sessionStorage.setItem(recoveryRole, this.initialRole);
-      else window.sessionStorage.removeItem(recoveryRole);
       window.localStorage.removeItem(emailRole);
+      if (!recovery) return this.finishVerification();
+      window.sessionStorage.setItem(recoveryRole, this.initialRole);
     }
     const session = (await auth.getSession()).data.session;
     const recovery = window.sessionStorage.getItem(recoveryRole);
@@ -156,9 +152,8 @@ export class Connection {
       return null;
     }
     // Keep the selected portal for the sign-in form if membership changed during reload.
-    if (!code)
-      this.initialRole = window.sessionStorage.getItem(activeRole) === 'employee' ? 'employee' : 'admin';
-    return this.workspace(code ? this.initialRole : undefined);
+    this.initialRole = window.sessionStorage.getItem(activeRole) === 'employee' ? 'employee' : 'admin';
+    return this.workspace();
   }
 
   async sendLink(action: EmailAction, role: Role, email: string) {
@@ -169,16 +164,13 @@ export class Connection {
     } else if (action === 'signup') {
       checkAuth((await auth.resend({ type: 'signup', email, options: { emailRedirectTo } })).error);
     } else {
-      const { error } = await auth.signInWithOtp({
-        email,
-        options: { emailRedirectTo, shouldCreateUser: false },
-      });
-      checkAuth(error);
+      throw new Error('Use your password to sign in.');
     }
     window.localStorage.setItem(emailRole, role);
   }
 
   async verifyCode(action: EmailAction, role: Role, email: string, code: string) {
+    if (action !== 'recovery' && action !== 'signup') throw new Error('Use your password to sign in.');
     const token = code.replace(/\s/g, '');
     if (!/^\d{6,10}$/.test(token)) throw new Error('Enter the numeric code from your email.');
     // Supabase verifies the code directly in this tab. No browser redirect or app server
@@ -186,7 +178,7 @@ export class Connection {
     const { data, error } = await this.client!.auth.verifyOtp({
       email,
       token,
-      type: action === 'recovery' ? 'recovery' : 'email',
+      type: action,
     });
     checkAuth(error);
     if (!data.session) throw new Error('Verification did not complete. Please request a new email.');
@@ -196,8 +188,15 @@ export class Connection {
       this.recovering = true;
       return null;
     }
-    window.sessionStorage.removeItem(recoveryRole);
-    return this.workspace(role);
+    return this.finishVerification();
+  }
+
+  // A confirmation or an old email link should never open the workspace.
+  private async finishVerification(): Promise<never> {
+    await this.logout();
+    throw new PendingAccess(
+      'Your email is verified. Sign in with your password. New employees need their administrator to link their email in Team.',
+    );
   }
 
   async register(email: string, password: string) {

@@ -278,7 +278,7 @@ nav .active svg {
   font-size: 13px;
 }
 .auth-options {
-  justify-content: space-between;
+  justify-content: flex-end;
   margin-top: 14px;
   flex-wrap: wrap;
 }
@@ -688,5 +688,107 @@ nav .active svg {
   .records.personal td {
     font-size: 10px;
     padding: 10px 5px;
+  }
+}
+
+.staff-tabs {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 24px;
+  background: #ebefe8;
+  padding: 4px;
+  border-radius: 12px;
+}
+.staff-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border-radius: 9px;
+  color: #4d604b;
+  font-weight: 600;
+  font-size: 14px;
+}
+.staff-tabs [aria-pressed='true'] {
+  color: white;
+  background: var(--green);
+  box-shadow: 0 2px 4px #1c351422;
+}
+.staff .page-heading h1 {
+  font-size: 22px;
+}
+.sheet-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  margin: -4px 0 18px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.sheet-status svg {
+  flex: none;
+  color: var(--green);
+}
+.sheet-status strong {
+  margin-right: 10px;
+  color: var(--ink);
+}
+@media (max-width: 600px) {
+  .staff-tabs {
+    width: 100%;
+    margin-bottom: 18px;
+  }
+  .staff-tabs button {
+    flex: 1;
+    padding-inline: 8px;
+  }
+  .staff .page-heading .buttons,
+  .staff .page-heading .btn {
+    width: 100%;
+  }
+  .staff .inventory-records .select {
+    flex: 1;
+    min-width: 0;
+  }
+  .staff .inventory-records .select select {
+    width: 100%;
+  }
+}
+
+.stock-mode button[aria-pressed='true'] {
+  background: var(--green);
+  color: white;
+}
+.stock-mode button[aria-pressed='true']:last-child {
+  background: #b84b08;
+}
+
+.master-note {
+  color: #41563d;
+  background: #edf5ea;
+  border-left: 3px solid var(--green);
+  border-radius: 5px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  line-height: 1.55;
+  font-size: 13px;
+}
+.stock-unit {
+  color: var(--muted);
+  font-size: 12px;
+}
+.inventory-records .select {
+  max-width: 100%;
+}
+@media (max-width: 600px) {
+  .staff .inventory-records .select {
+    flex-basis: 42%;
+  }
+  .inventory-records .select select {
+    max-width: 100%;
+    text-overflow: ellipsis;
   }
 }

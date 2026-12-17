@@ -25,7 +25,12 @@ export async function previewDatabase(sample = true) {
     $$;
     insert into auth.users(id,email) values ('${admin}','${accounts.admin.email}'),('${employee}','${accounts.employee.email}');
   `);
-  for (const migration of ['001_operations.sql', '002_dual_roles.sql']) {
+  for (const migration of [
+    '001_operations.sql',
+    '002_dual_roles.sql',
+    '003_employee_inventory.sql',
+    '004_google_sheets.sql',
+  ]) {
     await db.exec(
       await readFile(new URL('../supabase/migrations/' + migration, import.meta.url), 'utf8'),
     );

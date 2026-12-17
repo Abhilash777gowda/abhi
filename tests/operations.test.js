@@ -109,7 +109,8 @@ test('Only linked employees can check in, only against their own identity and se
   assert.equal(own.access, 'employee');
   assert.equal(own.people.length, 1);
   assert.equal(own.people[0].email, undefined);
-  for (const field of ['items', 'events', 'attendance']) assert.deepEqual(own[field], []);
+  assert.equal(own.items[0].sku, item.sku);
+  for (const field of ['events', 'attendance']) assert.deepEqual(own[field], []);
   for (const command of ['attendance', 'profile', 'team', 'inventory', 'clear']) {
     await assert.rejects(call(db, pilot, command, { revision: own.revision }), { code: '42501' });
   }
@@ -191,7 +192,7 @@ test('One identity can use both portals without mixing attendance, profiles or p
     [2],
   );
   assert.equal(punched.attendance[0].person, 2);
-  assert.deepEqual(punched.items, []);
+  assert.deepEqual(punched.items, profile.items);
   assert.deepEqual(punched.events, []);
   assert.deepEqual((await call(db, pilot)).attendance, []);
   assert.equal((await manage()).attendance[0].person, 2);
@@ -271,4 +272,38 @@ test('Company importer extracts visible content and links on official HTTPS host
   assert.equal(page.title, 'Sample');
   assert.deepEqual(page.sections, ['Drone operations', 'Agricultural services.']);
   assert.deepEqual(page.links, [{ name: 'About us', href: origin + 'about' }]);
+});
+
+test('Employees can issue and receive stock with revision checks but cannot edit the catalog', async () => {
+  const send = client();
+  await send('team', employee);
+  const initial = await send('inventory', item);
+  const move = (action, changes = {}) =>
+    call(
+      db,
+      pilot,
+      'inventory',
+      { id: 1, action, count: 2, revision: initial.revision, ...changes },
+      'employee',
+    );
+  for (const action of ['add', 'edit', 'archive', null, 'unknown'])
+    await assert.rejects(move(action), { code: '42501' });
+  await assert.rejects(move('issue', { count: 4 }), /Insufficient/);
+  await assert.rejects(move('receive', { count: -1 }), /positive/);
+  const issued = await move('issue', { note: 'Field use' });
+  assert.equal(issued.items[0].quantity, 1);
+  assert.deepEqual(issued.events, []);
+  assert.equal(issued.sheet, null);
+  assert.equal(
+    (await db.query('select actor from kad.events order by id desc limit 1')).rows[0].actor,
+    pilot,
+  );
+  await assert.rejects(move('issue'), /Reload/);
+  const added = await move('receive', { revision: issued.revision });
+  assert.equal(added.items[0].quantity, 3);
+  const adminState = await send();
+  assert.deepEqual(adminState.items, added.items);
+  assert.match(adminState.events[1].detail, /Field use/);
+  await send('team', { id: 1, action: 'archive' });
+  await assert.rejects(move('receive', { revision: added.revision + 1 }), { code: '42501' });
 });

@@ -34,6 +34,7 @@ export type Item = {
   quantity: number;
   minimum: number;
   image: string | null;
+  master?: { room: string; unit: string; model: string } | null;
 };
 export type Activity = {
   id: number;
@@ -50,6 +51,13 @@ export type Data = {
   access: 'admin' | 'employee';
   people: Person[];
   items: Item[];
+  employeeInventory?: boolean;
+  sheet?: {
+    connected: boolean;
+    pending: boolean;
+    lastSync: string | null;
+    error: string | null;
+  } | null;
   attendance: Entry[];
   events: Activity[];
   today: string;

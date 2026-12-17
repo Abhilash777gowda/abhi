@@ -1,6 +1,17 @@
 import { useState, useEffect, type FormEvent } from 'react';
-import { LogIn, LogOut, CalendarDays, Clock3, CheckCircle2, Radio, KeyRound } from 'lucide-react';
+import {
+  LogIn,
+  LogOut,
+  CalendarDays,
+  Clock3,
+  CheckCircle2,
+  Radio,
+  KeyRound,
+  Package,
+  CalendarCheck,
+} from 'lucide-react';
 import { type ViewProps, AlertBox, formatDate, Empty, initials, Modal } from './shared';
+import { Inventory } from './Pages';
 import type { Connection } from './connection';
 
 export function Brand() {
@@ -104,9 +115,13 @@ export function Employee({
   busy,
   logout,
   changePassword,
+  go,
+  open,
+  inventoryOpen,
   online,
   error,
-}: Pick<ViewProps, 'data' | 'save' | 'busy'> & {
+}: ViewProps & {
+  inventoryOpen: boolean;
   logout: () => void;
   changePassword: () => void;
   online: boolean;
@@ -154,129 +169,158 @@ export function Employee({
           </div>
           <span className="avatar">{initials(data.name)}</span>
         </div>
-        <div className="employee-main">
-          <section className="panel punch">
-            <div className="row">
-              <h2>Today’s attendance</h2>
-              <span className="pill green">
-                {finished
-                  ? 'Complete'
-                  : absent
-                    ? state.status
-                    : checkedIn
-                      ? 'Checked in'
-                      : 'Not checked in'}
-              </span>
-            </div>
-            <div className="punch-time">
-              {clock} <small>IST</small>
-            </div>
-            <p>
-              {formatDate(data.today, {
-                weekday: 'long',
-                day: 'numeric',
-                month: 'long',
-                year: 'numeric',
-              })}
-            </p>
-            <div className="punch-times">
-              <div>
-                Check-in<strong>{state?.arrival || '—'}</strong>
-              </div>
-              <div>
-                Check-out<strong>{state?.departure || '—'}</strong>
-              </div>
-            </div>
-            {absent ? (
-              <p>Contact your administrator if this status is incorrect.</p>
-            ) : finished ? (
-              <div className="complete">
-                <CheckCircle2 size={18} />
-                Attendance recorded
-              </div>
-            ) : (
-              <button
-                className="btn primary"
-                disabled={busy}
-                onClick={() =>
-                  save(
-                    'punch',
-                    { action: checkedIn ? 'out' : 'in' },
-                    checkedIn ? 'Checked out' : 'Checked in',
-                  )
-                }
-              >
-                {checkedIn ? <LogOut size={18} /> : <LogIn size={18} />}
-                {busy ? 'Saving…' : checkedIn ? 'Check out' : 'Check in'}
-              </button>
-            )}
-            <AlertBox message={error} />
-          </section>
-          <div className="staff-photo">
-            <span>
-              <CalendarDays size={19} />
-              This month
-            </span>
-            <strong>
-              {
-                data.attendance.filter(
-                  (a) => a.day.startsWith(data.today.slice(0, 7)) && a.status === 'Present',
-                ).length
-              }
-            </strong>
-            Days present
-          </div>
+        <div className="staff-tabs" role="group" aria-label="Employee workspace">
+          <button aria-pressed={!inventoryOpen} onClick={() => go('attendance')}>
+            <CalendarCheck size={18} /> Attendance
+          </button>
+          <button aria-pressed={inventoryOpen} onClick={() => go('inventory')}>
+            <Package size={18} /> Inventory
+          </button>
         </div>
-        <section className="panel records personal">
-          <div className="toolbar row">
-            <h2>
-              <Clock3 size={18} />
-              My attendance
-            </h2>
-            <input
-              type="month"
-              value={month}
-              max={data.today.slice(0, 7)}
-              aria-label="Attendance month"
-              onChange={(e) => setMonth(e.target.value)}
-            />
-          </div>
-          {rows.length ? (
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Status</th>
-                    <th>Check-in</th>
-                    <th>Check-out</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r) => (
-                    <tr key={r.day}>
-                      <td>{formatDate(r.day, { day: 'numeric', month: 'short', weekday: 'short' })}</td>
-                      <td>
-                        <span
-                          className={
-                            'pill ' +
-                            (r.status === 'Present' ? 'green' : r.status === 'Absent' ? 'red' : 'blue')
-                          }
-                        >
-                          {r.status}
-                        </span>
-                      </td>
-                      <td>{r.arrival || '—'}</td>
-                      <td>{r.departure || '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+        {inventoryOpen ? (
+          <>
+            <AlertBox message={error} />
+            {data.employeeInventory ? (
+              <Inventory data={data} open={open} save={save} go={go} busy={busy} />
+            ) : (
+              <section className="panel">
+                Ask your administrator to apply inventory update 003 in Supabase.
+              </section>
+            )}
+          </>
+        ) : (
+          <>
+            <div className="employee-main">
+              <section className="panel punch">
+                <div className="row">
+                  <h2>Today’s attendance</h2>
+                  <span className="pill green">
+                    {finished
+                      ? 'Complete'
+                      : absent
+                        ? state.status
+                        : checkedIn
+                          ? 'Checked in'
+                          : 'Not checked in'}
+                  </span>
+                </div>
+                <div className="punch-time">
+                  {clock} <small>IST</small>
+                </div>
+                <p>
+                  {formatDate(data.today, {
+                    weekday: 'long',
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric',
+                  })}
+                </p>
+                <div className="punch-times">
+                  <div>
+                    Check-in<strong>{state?.arrival || '—'}</strong>
+                  </div>
+                  <div>
+                    Check-out<strong>{state?.departure || '—'}</strong>
+                  </div>
+                </div>
+                {absent ? (
+                  <p>Contact your administrator if this status is incorrect.</p>
+                ) : finished ? (
+                  <div className="complete">
+                    <CheckCircle2 size={18} />
+                    Attendance recorded
+                  </div>
+                ) : (
+                  <button
+                    className="btn primary"
+                    disabled={busy}
+                    onClick={() =>
+                      save(
+                        'punch',
+                        { action: checkedIn ? 'out' : 'in' },
+                        checkedIn ? 'Checked out' : 'Checked in',
+                      )
+                    }
+                  >
+                    {checkedIn ? <LogOut size={18} /> : <LogIn size={18} />}
+                    {busy ? 'Saving…' : checkedIn ? 'Check out' : 'Check in'}
+                  </button>
+                )}
+                <AlertBox message={error} />
+              </section>
+              <div className="staff-photo">
+                <span>
+                  <CalendarDays size={19} />
+                  This month
+                </span>
+                <strong>
+                  {
+                    data.attendance.filter(
+                      (a) => a.day.startsWith(data.today.slice(0, 7)) && a.status === 'Present',
+                    ).length
+                  }
+                </strong>
+                Days present
+              </div>
             </div>
-          ) : (
-            <Empty>No entries for this month.</Empty>
-          )}
-        </section>
+            <section className="panel records personal">
+              <div className="toolbar row">
+                <h2>
+                  <Clock3 size={18} />
+                  My attendance
+                </h2>
+                <input
+                  type="month"
+                  value={month}
+                  max={data.today.slice(0, 7)}
+                  aria-label="Attendance month"
+                  onChange={(e) => setMonth(e.target.value)}
+                />
+              </div>
+              {rows.length ? (
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>Status</th>
+                        <th>Check-in</th>
+                        <th>Check-out</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((r) => (
+                        <tr key={r.day}>
+                          <td>
+                            {formatDate(r.day, { day: 'numeric', month: 'short', weekday: 'short' })}
+                          </td>
+                          <td>
+                            <span
+                              className={
+                                'pill ' +
+                                (r.status === 'Present'
+                                  ? 'green'
+                                  : r.status === 'Absent'
+                                    ? 'red'
+                                    : 'blue')
+                              }
+                            >
+                              {r.status}
+                            </span>
+                          </td>
+                          <td>{r.arrival || '—'}</td>
+                          <td>{r.departure || '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <Empty>No entries for this month.</Empty>
+              )}
+            </section>
+          </>
+        )}
       </main>
     </div>
   );

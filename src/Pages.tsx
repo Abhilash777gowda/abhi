@@ -235,6 +235,11 @@ export function Attendance({ data, save, busy, go }: ViewProps) {
 }
 
 export function Inventory({ data, open, go }: ViewProps) {
+  const manager = data.access === 'admin';
+  const sheet = data.sheet;
+  const master = data.items.some((i) => i.master);
+  const [room, setRoom] = useState('All rooms');
+  const rooms = ['All rooms', ...new Set(data.items.map((i) => i.master?.room || '').filter(Boolean))];
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All categories');
   const [filter, setFilter] = useState(location.hash.endsWith('/low') ? 'Low stock' : 'All stock');
@@ -245,7 +250,8 @@ export function Inventory({ data, open, go }: ViewProps) {
   const categories = ['All categories', ...new Set(data.items.map((i) => i.category))];
   const rows = data.items.filter(
     (i) =>
-      matches(query, i.name, i.category, i.sku) &&
+      matches(query, i.name, i.category, i.sku, i.master?.room || '', i.master?.model || '') &&
+      (room === 'All rooms' || room === i.master?.room) &&
       (category === 'All categories' || category === i.category) &&
       (filter === 'All stock' ||
         (filter === 'Low stock' ? low(i) : filter === 'Out of stock' ? !i.quantity : !low(i))),
@@ -255,37 +261,90 @@ export function Inventory({ data, open, go }: ViewProps) {
       <PageHeading
         title="Stock inventory"
         subtitle={
-          data.items.length + ' items · ' + data.items.filter(low).length + ' at or below minimum stock'
+          rows.length +
+          ' items · ' +
+          rows.reduce((total, i) => total + i.quantity, 0) +
+          ' units · ' +
+          rows.filter(low).length +
+          ' at or below minimum stock'
         }
       >
         <button className="btn" disabled={!data.items.length} onClick={() => open({ kind: 'stock' })}>
           <ArrowLeftRight size={17} />
           Update stock
         </button>
-        <button className="btn primary" onClick={() => open({ kind: 'item' })}>
-          <Plus size={18} />
-          Add item
-        </button>
+        {manager && (
+          <button className="btn primary" onClick={() => open({ kind: 'item' })}>
+            <Plus size={18} />
+            {master ? 'Add website-only item' : 'Add item'}
+          </button>
+        )}
       </PageHeading>
+      {manager && !data.sample && (
+        <div className="sheet-status" role="status">
+          <RefreshCw size={15} />
+          <span>
+            <strong>Google Sheets</strong>
+            {!data.employeeInventory
+              ? 'Apply Supabase update 003 to enable employee access.'
+              : !sheet
+                ? 'Not connected'
+                : sheet.error
+                  ? sheet.error
+                  : !sheet.connected
+                    ? 'Waiting for initial import'
+                    : sheet.pending
+                      ? 'Stock saved · Waiting for the next sync'
+                      : sheet.lastSync
+                        ? 'Updated ' + timeStamp(Date.parse(sheet.lastSync))
+                        : 'Connected'}
+          </span>
+        </div>
+      )}
+      {master && (
+        <p className="master-note">
+          Master Inventory sync updates quantities only. Stock levels here are calculated from
+          availability. Daily alerts use the sheet’s Condition and Expiry Date.
+        </p>
+      )}
       <section className="panel records inventory-records">
         <div className="toolbar">
           <SearchBox value={query} onChange={setQuery} placeholder="Search items or SKU" />
           <Select value={category} onChange={setCategory} choices={categories} label="Category" />
+          {master && <Select value={room} onChange={setRoom} choices={rooms} label="Location / Room" />}
           <Select
             value={filter}
             onChange={setFilter}
             choices={['All stock', 'In stock', 'Low stock', 'Out of stock']}
             label="Stock level"
           />
-          <div className="end">
-            <Export
-              name={'inventory-' + data.today}
-              rows={[
-                ['SKU', 'Item', 'Category', 'Quantity', 'Minimum'],
-                ...rows.map((i) => [i.sku, i.name, i.category, i.quantity, i.minimum]),
-              ]}
-            />
-          </div>
+          {manager && (
+            <div className="end">
+              <Export
+                name={'inventory-' + data.today}
+                rows={[
+                  [
+                    'SKU',
+                    'Item',
+                    'Category',
+                    'Quantity',
+                    'Minimum',
+                    ...(master ? ['Room', 'Unit', 'Model'] : []),
+                  ],
+                  ...rows.map((i) => [
+                    i.sku,
+                    i.name,
+                    i.category,
+                    i.quantity,
+                    i.minimum,
+                    ...(master
+                      ? [i.master?.room || '', i.master?.unit || '', i.master?.model || '']
+                      : []),
+                  ]),
+                ]}
+              />
+            </div>
+          )}
         </div>
         <div className="table-wrap">
           <table>
@@ -295,7 +354,7 @@ export function Inventory({ data, open, go }: ViewProps) {
                 <th>Category</th>
                 <th>Available</th>
                 <th>Minimum</th>
-                <th>Status</th>
+                <th>Stock level</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -307,13 +366,22 @@ export function Inventory({ data, open, go }: ViewProps) {
                       <Thumb item={i} />
                       <div>
                         <strong>{i.name}</strong>
-                        <small>{i.sku}</small>
+                        <small>
+                          {i.sku}
+                          {i.master && i.master.model !== 'Standard' && i.master.model
+                            ? ' · ' + i.master.model
+                            : ''}
+                        </small>
                       </div>
                     </div>
                   </td>
-                  <td>{i.category}</td>
+                  <td>
+                    {i.category}
+                    {i.master?.room && <small>{i.master.room}</small>}
+                  </td>
                   <td>
                     <b>{i.quantity}</b>
+                    {i.master?.unit && <span className="stock-unit"> {i.master.unit}</span>}
                   </td>
                   <td>{i.minimum}</td>
                   <td>
@@ -326,13 +394,15 @@ export function Inventory({ data, open, go }: ViewProps) {
                       <button className="btn compact" onClick={() => open({ kind: 'stock', item: i })}>
                         Update
                       </button>
-                      <button
-                        className="icon-btn"
-                        aria-label={'Edit ' + i.name}
-                        onClick={() => open({ kind: 'item', item: i })}
-                      >
-                        <PenLine size={17} />
-                      </button>
+                      {manager && !i.master && (
+                        <button
+                          className="icon-btn"
+                          aria-label={'Edit ' + i.name}
+                          onClick={() => open({ kind: 'item', item: i })}
+                        >
+                          <PenLine size={17} />
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -342,13 +412,19 @@ export function Inventory({ data, open, go }: ViewProps) {
         </div>
         {!rows.length && (
           <Empty>
-            {data.items.length ? 'No matching items.' : 'Add an item to start tracking stock.'}
+            {data.items.length
+              ? 'No matching items.'
+              : manager
+                ? 'Add an item to start tracking stock.'
+                : 'No items yet. Your administrator can add or import stock.'}
           </Empty>
         )}
       </section>
-      <button className="link below" onClick={() => go('reports/inventory')}>
-        View stock movement history <ChevronRight size={16} />
-      </button>
+      {manager && (
+        <button className="link below" onClick={() => go('reports/inventory')}>
+          View stock movement history <ChevronRight size={16} />
+        </button>
+      )}
     </>
   );
 }

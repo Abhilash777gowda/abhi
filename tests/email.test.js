@@ -59,10 +59,6 @@ async function setup(t, access = 'admin') {
       case 'recover':
       case 'logout':
         return Response.json({});
-      case 'otp':
-        if (access === 'disabled')
-          return Response.json({ error_code: 'otp_disabled', msg: 'Disabled' }, { status: 422 });
-        return Response.json({});
       case 'token':
         if (url.searchParams.get('grant_type') === 'password' && access === 'unconfirmed')
           return Response.json(
@@ -109,18 +105,11 @@ async function setup(t, access = 'admin') {
   };
 }
 
-test('Email sign-in never signs up users and checks the account returned by PostgreSQL', async (t) => {
-  const { client, requests, openLink } = await setup(t);
-  await client.sendLink('signin', 'admin', email);
-  assert.equal(requests[0].path, 'otp');
-  assert.equal(requests[0].body.create_user, false);
-  assert.equal(requests[0].redirect, origin + '/');
-  const tab = await openLink();
-  assert.equal((await tab.restore()).access, 'admin');
-  assert.equal(location.search, '');
-  const challenge = createHash('sha256').update(requests[1].body.code_verifier).digest('base64url');
-  assert.equal(challenge, requests[0].body.code_challenge);
-  await tab.logout();
+test('Passwordless sign-in cannot send or verify an email code', async (t) => {
+  const { client, requests } = await setup(t);
+  await assert.rejects(client.sendLink('signin', 'admin', email), /password/);
+  await assert.rejects(client.verifyCode('signin', 'admin', email, '123456'), /password/);
+  assert.deepEqual(requests, []);
 });
 
 test('A password reset opens only the password form, survives reload and signs out after saving', async (t) => {
@@ -131,6 +120,8 @@ test('A password reset opens only the password form, survives reload and signs o
   const tab = await openLink();
   assert.equal(await tab.restore(), null);
   assert.equal(tab.recovering, true);
+  const challenge = createHash('sha256').update(requests[1].body.code_verifier).digest('base64url');
+  assert.equal(challenge, requests[0].body.code_challenge);
   const reloaded = await Connection.connect();
   assert.equal(await reloaded.restore(), null);
   await reloaded.resetPassword('example2');
@@ -179,17 +170,22 @@ test('An employee unlinked during a reload gets employee instructions and a clea
   await client.login('employee', email, 'first-password');
   unlink();
   const tab = await Connection.connect();
-  await assert.rejects(tab.restore(), (e) => e instanceof PendingAccess && /employee record/.test(e.message));
+  await assert.rejects(
+    tab.restore(),
+    (e) => e instanceof PendingAccess && /employee record/.test(e.message),
+  );
   assert.equal(tab.initialRole, 'employee');
   assert.equal(await tab.restore(), null);
 });
 
-test('An employee cannot sign into the administrator portal via email', async (t) => {
+test('Following a signup link still requires a password, even for linked accounts', async (t) => {
   const { client, requests, openLink } = await setup(t, 'employee');
-  await client.sendLink('signin', 'admin', email);
+  await client.sendLink('signup', 'employee', email);
   const tab = await openLink();
-  await assert.rejects(tab.restore(), /assigned to your account/);
+  await assert.rejects(tab.restore(), /Sign in with your password/);
   assert.equal(requests.at(-1).path, 'logout');
+  assert.equal(await tab.restore(), null);
+  assert.ok(!requests.some((r) => r.path === 'kad_state'));
 });
 
 test('Expired links and callbacks from a different browser cannot start recovery', async (t) => {
@@ -203,28 +199,11 @@ test('Expired links and callbacks from a different browser cannot start recovery
   assert.equal(requests.length, 0);
 });
 
-test('Email codes work in the original tab without an email redirect', async (t) => {
-  const { client, requests } = await setup(t);
-  await client.sendLink('signin', 'admin', email);
-  const account = await client.verifyCode('signin', 'admin', email, '0123 4567');
-  assert.equal(account.access, 'admin');
-  assert.deepEqual(
-    requests.map((r) => r.path),
-    ['otp', 'verify', 'kad_state'],
-  );
-  assert.equal(requests[1].body.type, 'email');
-  assert.equal(requests[1].body.email, email);
-  assert.equal(requests[1].body.token, '01234567');
-  assert.equal(requests[1].redirect, null);
-  assert.equal(client.recovering, false);
-  await client.logout();
-});
-
 test('An employee still needs administrator approval after entering a signup code', async (t) => {
   const { client, requests } = await setup(t, null);
   await client.register(email, 'example1');
   await assert.rejects(client.verifyCode('signup', 'employee', email, '012345'), PendingAccess);
-  assert.equal(requests[1].body.type, 'email');
+  assert.equal(requests[1].body.type, 'signup');
   assert.equal(requests.at(-1).path, 'logout');
   assert.equal(await client.restore(), null);
 });
@@ -251,11 +230,6 @@ test('Invalid and expired codes never start password setup', async (t) => {
   await assert.rejects(client.verifyCode('recovery', 'admin', email, '012345'), /expired/);
   assert.equal(client.recovering, false);
   assert.equal(await client.restore(), null);
-});
-
-test('The sign-in form reports a rejected email request', async (t) => {
-  const { client } = await setup(t, 'disabled');
-  await assert.rejects(client.sendLink('signin', 'admin', email), /Unable to send/);
 });
 
 test('The selected portal survives reload and applies to reads and writes until sign-out', async (t) => {

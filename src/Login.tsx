@@ -94,9 +94,7 @@ function Inbox({
       <p role="status">
         {action === 'signup'
           ? 'Look for a verification email at '
-          : 'If you have an account, check for a ' +
-            (action === 'recovery' ? 'password reset' : 'sign-in') +
-            ' email at '}
+          : 'If you have an account, check for a password reset email at '}
         <strong>{email}</strong>.
       </p>
       <p>Enter the code here if your email includes one. Otherwise, open the link in this browser.</p>
@@ -166,7 +164,7 @@ export default function Login({
   const [unconfirmed, setUnconfirmed] = useState(false);
   const [info, setInfo] = useState(notice instanceof PendingAccess ? notice.message : '');
   const sample = connection.demo ? previewUsers[role] : null;
-  const signingIn = mode === 'signin' || mode === 'password';
+  const signingIn = mode === 'password';
   const newPassword = mode === 'signup' || mode === 'reset';
 
   function show(next: Mode) {
@@ -203,9 +201,8 @@ export default function Login({
   }
 
   async function verify(action: EmailAction, code: string) {
-    const data = await connection.verifyCode(action, role, email.trim(), code);
-    if (data) onLogin(data);
-    else show('reset');
+    await connection.verifyCode(action, role, email.trim(), code);
+    show('reset');
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -234,21 +231,18 @@ export default function Login({
   }
 
   const title = {
-    signin: 'Welcome back',
     password: 'Welcome back',
     signup: 'Employee registration',
     recovery: 'Forgot password?',
     reset: 'Set your password',
   }[mode];
   const description = {
-    signin: 'Sign in by email. No password needed.',
     password: 'Choose your role to sign in.',
     signup: 'Verify your work email, then ask your administrator to link it to your employee record.',
     recovery: 'Verify your account email to set a new password.',
     reset: 'Choose a new password for your ' + labels[role].toLowerCase() + ' account.',
   }[mode];
   const button = {
-    signin: 'Send sign-in email',
     password: 'Sign in as ' + labels[role].toLowerCase(),
     signup: 'Register and verify email',
     recovery: 'Send reset email',
@@ -348,9 +342,9 @@ export default function Login({
                   </button>
                 )}
                 <button type="submit" className="btn primary login-button" disabled={busy}>
-                  {mode === 'signin' || mode === 'recovery' ? <Mail size={19} /> : null}
+                  {mode === 'recovery' ? <Mail size={19} /> : null}
                   {busy ? 'Please wait…' : button}
-                  {mode !== 'signin' && mode !== 'recovery' && <ArrowRight size={18} />}
+                  {mode !== 'recovery' && <ArrowRight size={18} />}
                 </button>
               </form>
             </>
@@ -363,23 +357,6 @@ export default function Login({
           ) : signingIn && !sent ? (
             <>
               <div className="auth-options">
-                <button
-                  className="link"
-                  disabled={busy}
-                  onClick={() => show(mode === 'signin' ? 'password' : 'signin')}
-                >
-                  {mode === 'signin' ? (
-                    <>
-                      <KeyRound size={16} />
-                      Use password
-                    </>
-                  ) : (
-                    <>
-                      <Mail size={16} />
-                      Sign in by email
-                    </>
-                  )}
-                </button>
                 <button className="link" disabled={busy} onClick={() => show('recovery')}>
                   Forgot password?
                 </button>

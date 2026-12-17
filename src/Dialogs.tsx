@@ -130,8 +130,9 @@ export default function Dialogs({
                         />
                       </label>
                       <small>
-                        Ask the employee to register and verify their email first. Enter that address
-                        to give them access. Leave it blank for attendance only or clear it to revoke access.
+                        Ask the employee to register and verify their email first. Enter that address to
+                        give them access. Leave it blank for attendance only or clear it to revoke
+                        access.
                       </small>
                     </>
                   )}
@@ -215,6 +216,9 @@ export default function Dialogs({
                     </label>
                   </div>
                   <small>
+                    {data.items.some((i) => i.master) &&
+                      !item &&
+                      'This item will stay on the website only. '}
                     Low stock alerts appear at or below this minimum.
                     {item && item.quantity > 0 ? ' Issue all remaining stock before archiving.' : ''}
                   </small>
@@ -225,6 +229,7 @@ export default function Dialogs({
                   <div className="stock-mode">
                     <button
                       type="button"
+                      aria-pressed={direction === 'receive'}
                       className={direction === 'receive' ? 'selected' : ''}
                       onClick={() => setDirection('receive')}
                     >
@@ -233,6 +238,7 @@ export default function Dialogs({
                     </button>
                     <button
                       type="button"
+                      aria-pressed={direction === 'issue'}
                       className={direction === 'issue' ? 'selected' : ''}
                       onClick={() => setDirection('issue')}
                     >
@@ -250,6 +256,13 @@ export default function Dialogs({
                       ))}
                     </select>
                   </label>
+                  {current.master && (
+                    <small>
+                      {[current.master.room, current.master.model, current.master.unit]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </small>
+                  )}
                   <div className="row current">
                     <Thumb item={current} />
                     <span>
@@ -275,10 +288,14 @@ export default function Dialogs({
                     Note (optional)
                     <input name="note" maxLength={150} placeholder="Supplier, employee or reason" />
                   </label>
-                  <button className="link" type="button" onClick={() => open({ kind: 'item' })}>
-                    <Plus size={15} />
-                    Create a new item
-                  </button>
+                  {data.access === 'admin' && (
+                    <button className="link" type="button" onClick={() => open({ kind: 'item' })}>
+                      <Plus size={15} />
+                      {data.items.some((i) => i.master)
+                        ? 'Create a website-only item'
+                        : 'Create a new item'}
+                    </button>
+                  )}
                 </>
               )}
             </>

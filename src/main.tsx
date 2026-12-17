@@ -231,22 +231,46 @@ function App() {
   const passwordDialog = changingPassword && !connection.demo && (
     <PasswordChange connection={connection} close={() => setChangingPassword(false)} />
   );
+  const props = { data, go, open, save, busy };
+  const overlays = (
+    <>
+      {dialog && (data.access === 'admin' || dialog.kind === 'stock') && (
+        <Dialogs
+          {...props}
+          key={dialog.kind}
+          dialog={dialog}
+          close={() => {
+            if (!busy) {
+              setDialog(undefined);
+              setError('');
+            }
+          }}
+          error={error}
+        />
+      )}
+      {toast && (
+        <div className="toast" role="status">
+          <CheckCircle2 size={18} />
+          {toast}
+        </div>
+      )}
+    </>
+  );
   if (data.access === 'employee')
     return (
       <>
         <Employee
-          data={data}
-          save={save}
-          busy={busy}
+          {...props}
+          inventoryOpen={route === 'inventory'}
           logout={logout}
           online={online}
-          error={error}
+          error={dialog ? '' : error}
           changePassword={() => setChangingPassword(true)}
         />
         {passwordDialog}
+        {overlays}
       </>
     );
-  const props = { data, go, open, save, busy };
   return (
     <div className={'shell' + (mobile ? ' mobile-open' : '') + (collapsed ? ' collapsed' : '')}>
       {mobile && (
@@ -367,26 +391,7 @@ function App() {
         </main>
       </div>
       {passwordDialog}
-      {dialog && (
-        <Dialogs
-          {...props}
-          key={dialog.kind}
-          dialog={dialog}
-          close={() => {
-            if (!busy) {
-              setDialog(undefined);
-              setError('');
-            }
-          }}
-          error={error}
-        />
-      )}
-      {toast && (
-        <div className="toast" role="status">
-          <CheckCircle2 size={18} />
-          {toast}
-        </div>
-      )}
+      {overlays}
     </div>
   );
 }
